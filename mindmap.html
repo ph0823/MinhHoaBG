@@ -448,6 +448,20 @@
       }
     }
   </style>
+
+<style id="compactToolbarStyle">
+header.toolbar{gap:6px;padding:7px 10px}
+#btnStudentInfo{margin-left:auto;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+#studentInfo{position:absolute;right:10px;top:100%;z-index:125;max-width:calc(100vw - 20px);margin:0;padding:10px;box-shadow:0 6px 20px rgba(0,0,0,.15);gap:5px}
+#moreMenu{width:370px;max-height:70vh;overflow-y:auto;display:block}
+.tool-section{padding:7px 3px;border-bottom:1px solid #e2e8f0}
+.tool-section:last-child{border-bottom:0}
+.tool-section strong{display:block;font-size:12px;color:#475569;margin-bottom:5px}
+.tool-section>div{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.submit-review{background:#fff7ed;border-left:3px solid #d97706;padding:8px 10px;margin:8px 0;color:#92400e;border-radius:4px}
+.submit-review-ok{color:#166534;font-weight:600}
+@media(max-width:680px){#btnStudentInfo{max-width:100%;margin-left:0}#studentInfo{left:10px;right:10px}#moreMenu{width:340px}}
+</style>
 </head>
 <body>
 
@@ -455,38 +469,31 @@
   <header class="toolbar">
     <div class="brand">Sơ đồ tư duy</div>
     <button id="btnProjects" title="Quản lý sơ đồ">Sơ đồ của em</button>
-    <button id="btnLearning">Nhiệm vụ</button><button id="btnCheck">Kiểm tra</button><button id="btnSubmitWork">Nộp bài</button>
+    <button id="btnLearning">Nhiệm vụ</button>
     <button class="primary" id="btnAddTopic">+ Chủ đề</button>
-    <button id="btnAddChild" title="Tab">+ Nhánh con</button>
-    <button id="btnAddSibling" title="Enter">+ Cùng cấp</button>
+
     <button id="btnUndo" title="Ctrl+Z">↶</button>
     <button id="btnRedo" title="Ctrl+Y">↷</button>
-    <button id="btnAutoLayout">Sắp xếp</button>
     <button id="btnPresent">Trình bày</button>
-    <button id="btnMore" aria-expanded="false">Thêm ▾</button>
-    <button id="btnExport" aria-expanded="false">Xuất bài ▾</button>
+    <button id="btnMore" aria-expanded="false">Công cụ ▾</button>
+    <button id="btnSubmitWork" class="primary">Nộp bài</button>
+    <button id="btnExport" hidden aria-expanded="false">Xuất bài</button>
+    <button id="btnAddChild" hidden title="Tab">+ Nhánh con</button>
+    <button id="btnStudentInfo" type="button" aria-expanded="false">Thông tin học sinh</button>
     <div id="moreMenu" class="tool-menu" hidden>
-      <button id="btnTemplate">Mẫu sơ đồ</button><button id="btnNote">Ghi chú</button><button id="btnCross">Liên kết chéo</button><button id="btnTeacher">Giáo viên</button><button id="btnImage">Chèn hình</button>
-      <button id="btnLink">Chèn liên kết</button>
-      <button id="btnCollapse">Thu gọn nhánh</button>
-      <div class="color-group" title="Đổi màu nhánh">
+      <div class="tool-section"><strong>Chỉnh sửa nhánh</strong><div><button id="btnAddSibling" title="Enter">+ Cùng cấp</button><button id="btnImage">Chèn hình</button><button id="btnLink">Chèn liên kết</button><button id="btnNote">Ghi chú</button><div class="color-group" title="Đổi màu nhánh">
         <button class="swatch" data-theme="theme-blue" style="background:#29a8df" title="Xanh dương"></button>
         <button class="swatch" data-theme="theme-gray" style="background:#eaecef" title="Xám"></button>
         <button class="swatch" data-theme="theme-green" style="background:#dcfce7" title="Xanh lá"></button>
         <button class="swatch" data-theme="theme-yellow" style="background:#fef9c3" title="Vàng"></button>
         <button class="swatch" data-theme="theme-pink" style="background:#fce7f3" title="Hồng"></button>
-      </div>
-      <button class="danger" id="btnDelete">Xóa nhánh</button>
-      <button id="btnClearAll">Làm mới</button>
-      <button id="btnOpenJson">Mở tệp JSON</button>
+      </div><button class="danger" id="btnDelete">Xóa nhánh</button></div></div>
+      <div class="tool-section"><strong>Bố cục</strong><div><button id="btnAutoLayout">Sắp xếp</button><button id="btnCollapse">Thu gọn nhánh</button><button id="btnCross">Liên kết chéo</button><button id="btnTemplate">Mẫu sơ đồ</button></div></div>
+      <div class="tool-section"><strong>Xuất và sao lưu</strong><div><button id="btnPng">Ảnh PNG</button><button id="btnPrint">PDF / In</button><button id="btnSaveJson">Lưu JSON</button><button id="btnOpenJson">Mở JSON</button><button id="btnSvg">Ảnh SVG</button></div></div>
+      <div class="tool-section"><strong>Khác</strong><div><button id="btnCheck">Tự kiểm tra</button><button id="btnHelp">Hướng dẫn</button><button id="btnTeacher">Giáo viên</button><button id="btnClearAll" class="danger">Xóa nội dung sơ đồ</button></div></div>
     </div>
-    <div id="exportMenu" class="tool-menu" hidden>
-      <button id="btnSaveJson">Lưu tệp JSON</button>
-      <button id="btnPng">Xuất PNG (nhánh đang hiện)</button>
-      <button id="btnSvg">Xuất SVG (nhánh đang hiện)</button>
-      <button id="btnPrint">Xuất PDF / In</button>
-    </div>
-    <div id="studentInfo" aria-label="Thông tin học sinh"><label for="studentClass">Lớp</label><select id="studentClass"><option value="">Chọn lớp</option><option value="9A1">9A1</option><option value="9A2">9A2</option><option value="9A3">9A3</option><option value="9A4">9A4</option><option value="9A5">9A5</option><option value="9A6">9A6</option><option value="9A7">9A7</option><option value="9A8">9A8</option><option value="9A9">9A9</option></select><label for="studentStt">STT</label><input id="studentStt" type="number" min="1" max="50" step="1" placeholder="STT" inputmode="numeric"><label for="studentName">Họ tên</label><input id="studentName" type="text" maxlength="100" placeholder="Nhập họ và tên" autocomplete="off"></div>
+    <div id="exportMenu" hidden></div>
+    <div id="studentInfo" hidden aria-label="Thông tin học sinh"><label for="studentClass">Lớp</label><select id="studentClass"><option value="">Chọn lớp</option><option value="9A1">9A1</option><option value="9A2">9A2</option><option value="9A3">9A3</option><option value="9A4">9A4</option><option value="9A5">9A5</option><option value="9A6">9A6</option><option value="9A7">9A7</option><option value="9A8">9A8</option><option value="9A9">9A9</option></select><label for="studentStt">STT</label><input id="studentStt" type="number" min="1" max="50" step="1" placeholder="STT" inputmode="numeric"><label for="studentName">Họ tên</label><input id="studentName" type="text" maxlength="100" placeholder="Nhập họ và tên" autocomplete="off"><button id="btnStudentDone" type="button">Xong</button></div>
     <input type="file" id="fileOpenInput" accept=".json" style="display:none" />
   </header>
 
@@ -503,7 +510,7 @@
       <div class="hint-card">
         <h2>Bắt đầu tạo sơ đồ tư duy</h2>
         <p>
-          Nhấn <strong>+ Tạo chủ đề</strong> (hoặc <strong>nháy đúp</strong> vào vùng trống bất kỳ) để tạo chủ đề chính hay nhãn tên học sinh. Sau đó chọn chủ đề rồi nhấn <strong>+ Nhánh con</strong> (hoặc phím <strong>Tab</strong>) để thêm nhánh.
+          Tạo chủ đề chính, sau đó chọn chủ đề và nhấn dấu <strong>+</strong> để thêm nhánh. Nháy đúp vào nhánh để sửa nội dung.
         </p>
         <button class="primary" id="btnStartTopic">+ Tạo chủ đề đầu tiên</button>
       </div>
@@ -513,7 +520,6 @@
   <!-- Thanh trạng thái -->
   <footer class="statusbar">
     <div id="projectLabel">Sơ đồ của em</div><div id="selectedLabel" aria-live="polite">Chọn một nhánh</div>
-    <button id="btnHelp" title="Hướng dẫn">?</button>
     <div id="saveStatus" role="status" aria-live="polite">Đang khôi phục bài...</div>
     <div class="zoom-controls">
       <button id="btnZoomOut">−</button>
@@ -949,6 +955,7 @@
       if(selectedId && !visibleNodes().some(function(n){return n.id===selectedId;})) selectedId=null;
       updateTransform();
       emptyHint.style.display = nodes.length === 0 ? "flex" : "none";
+      document.getElementById("btnAddTopic").hidden=nodes.length===0;
       nodesLayer.innerHTML = "";
 
       visibleNodes().forEach(node => {
@@ -1680,7 +1687,7 @@
     };
     // Menu và trình bày.
     function hideMenus(){["more","export"].forEach(function(k){document.getElementById(k+"Menu").hidden=true;});document.getElementById("btnMore").setAttribute("aria-expanded","false");document.getElementById("btnExport").setAttribute("aria-expanded","false");}
-    function menu(btn,id){var el=document.getElementById(id);var was=!el.hidden;hideMenus();el.hidden=was;btn.setAttribute("aria-expanded",String(!was));}
+    function menu(btn,id){if(typeof studentPanel!=="undefined"&&studentPanel)toggleStudent(false);var el=document.getElementById(id);var was=!el.hidden;hideMenus();el.hidden=was;btn.setAttribute("aria-expanded",String(!was));}
     document.getElementById("btnMore").onclick=function(){menu(this,"moreMenu");};
     document.getElementById("btnExport").onclick=function(){menu(this,"exportMenu");};
     document.addEventListener("click",function(e){if(!e.target.closest("#btnMore,#btnExport,.tool-menu")||e.target.closest(".tool-menu button"))hideMenus();});
@@ -1803,9 +1810,15 @@
     function saveConfig(p){try{localStorage.setItem(LEARN_KEY,JSON.stringify(p));return true;}catch(e){return false;}}
     function normalizeStudent(p){p=p||{};var cls=String(p.cls||"").trim().toUpperCase(),no=String(p.stt||"").trim();return {cls:/^9A[1-9]$/.test(cls)?cls:"",stt:/^[0-9]+$/.test(no)&&Number(no)>=1&&Number(no)<=50?String(Number(no)):"",name:typeof p.name==="string"?p.name.slice(0,100).trim():""};}
     function readStudent(){return normalizeStudent({cls:document.getElementById("studentClass").value,stt:document.getElementById("studentStt").value,name:document.getElementById("studentName").value});}
-    function setStudent(p){p=normalizeStudent(p);document.getElementById("studentClass").value=p.cls;document.getElementById("studentStt").value=p.stt;document.getElementById("studentName").value=p.name;}
+    function setStudent(p){p=normalizeStudent(p);document.getElementById("studentClass").value=p.cls;document.getElementById("studentStt").value=p.stt;document.getElementById("studentName").value=p.name;if(typeof studentToggle!=="undefined"&&studentToggle)refreshStudentLabel();}
     setStudent(getConfig());
-    ["studentClass","studentStt","studentName"].forEach(function(id){var el=document.getElementById(id);el.addEventListener("input",function(){if(storageReady&&!projectSwitching){saveConfig(Object.assign(getConfig(),readStudent()));scheduleSave();}});el.addEventListener("change",function(){if(storageReady&&!projectSwitching){setStudent(readStudent());saveConfig(Object.assign(getConfig(),readStudent()));persistNow();}});});
+    var studentPanel=document.getElementById("studentInfo"), studentToggle=document.getElementById("btnStudentInfo");
+    function refreshStudentLabel(){var p=readStudent();studentToggle.textContent=p.cls&&p.stt&&p.name.length>=2?p.cls+" · "+p.stt+" · "+p.name:"Thông tin học sinh";studentToggle.title=studentToggle.textContent;}
+    function toggleStudent(open){studentPanel.hidden=!open;studentToggle.setAttribute("aria-expanded",String(open));if(open)document.getElementById("studentClass").focus();}
+    studentToggle.onclick=function(){hideMenus();toggleStudent(studentPanel.hidden);};
+    document.getElementById("btnStudentDone").onclick=function(){var p=readStudent();if(!p.cls||!p.stt||p.name.length<2)return showMessage("Em hãy nhập đủ lớp, STT và họ tên.");setStudent(p);if(storageReady&&!projectSwitching){saveConfig(Object.assign(getConfig(),p));persistNow();}toggleStudent(false);studentToggle.focus();};
+    refreshStudentLabel();
+    ["studentClass","studentStt","studentName"].forEach(function(id){var el=document.getElementById(id);el.addEventListener("input",function(){refreshStudentLabel();if(storageReady&&!projectSwitching){saveConfig(Object.assign(getConfig(),readStudent()));scheduleSave();}});el.addEventListener("change",function(){if(storageReady&&!projectSwitching){setStudent(readStudent());saveConfig(Object.assign(getConfig(),readStudent()));persistNow();}});});
     function validEndpoint(v){return typeof v==="string"&&/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(v);}
     var sharedEndpoint=window.MINDMAP_CONFIG&&window.MINDMAP_CONFIG.endpoint;
     endpoint=validEndpoint(sharedEndpoint)?sharedEndpoint:"";
@@ -1897,15 +1910,16 @@
     function newSecret(){var a=new Uint8Array(32);if(!window.crypto||!window.crypto.getRandomValues)throw Error("Trình duyệt không hỗ trợ tạo mã bảo mật.");window.crypto.getRandomValues(a);return Array.from(a).map(function(v){return ("0"+v.toString(16)).slice(-2);}).join("");}
     function writeReceipt(id,data){try{localStorage.setItem(receiptKey(id),JSON.stringify(data));return true;}catch(e){return false;}}
     document.getElementById("btnSubmitWork").onclick=function(){
-      learning("Nộp bài");if(!validEndpoint(endpoint)){ui("p","Chưa mở chức năng nộp bài. Em hãy báo giáo viên.");ui("p","Bài làm vẫn được lưu trên máy. Em có thể xuất tệp JSON để giữ bản sao.");action("Lưu tệp JSON",function(){learningModal.classList.remove("open");document.getElementById("btnSaveJson").click();});return;}if(!assignment){ui("p","Hãy mở nhiệm vụ bằng mã giáo viên cung cấp trước khi nộp.");action("Mở nhiệm vụ",showAssignment);return;}
-      ui("p",assignment.title);ui("p",mediaText(nodes));if(mediaSummary(nodes).external)ui("p","Ảnh từ web có thể không mở được trên máy khác. Nên nhúng bản sao ảnh trước khi nộp.");var pref=readStudent(), name=field("Họ tên","text",pref.name);name.maxLength=100;ui("label","Lớp");var cls=ui("select");var opt=ui("option","Chọn lớp",cls);opt.value="";for(var ci=1;ci<=9;ci++){var opt=ui("option","9A"+ci,cls);opt.value="9A"+ci;}cls.value=pref.cls;var stt=field("STT (1–50)","number",pref.stt);stt.min=1;stt.max=50;stt.step=1;
+      if(!storageReady||projectSwitching||onlineBusy)return;finishEditing();hideMenus();toggleStudent(false);
+      learning("Kiểm tra và nộp bài");if(!validEndpoint(endpoint)){ui("p","Chưa mở chức năng nộp bài. Em hãy báo giáo viên.");ui("p","Bài làm vẫn được lưu trên máy. Em có thể xuất tệp JSON để giữ bản sao.");action("Lưu tệp JSON",function(){learningModal.classList.remove("open");document.getElementById("btnSaveJson").click();});return;}if(!assignment){ui("p","Hãy mở nhiệm vụ bằng mã giáo viên cung cấp trước khi nộp.");action("Mở nhiệm vụ",showAssignment);return;}
+      ui("p",assignment.title);var report=inspectWork(nodes,geometry(),assignment);ui("p",report.total+" nhánh · "+report.main+" nhánh chính");if(report.issues.length){var reviewBox=ui("div");reviewBox.className="submit-review";ui("strong","Nội dung cần xem lại",reviewBox);report.issues.forEach(function(issue){ui("p","• "+issue,reviewBox);});action("Quay lại chỉnh sửa",function(){learningModal.classList.remove("open");viewport.focus();});}else{var okReview=ui("p","Đã đạt các tiêu chí tự kiểm tra.");okReview.className="submit-review-ok";}ui("p",mediaText(nodes));if(mediaSummary(nodes).external)ui("p","Ảnh từ web có thể không mở được trên máy khác. Nên nhúng bản sao ảnh trước khi nộp.");var pref=readStudent(), name=field("Họ tên","text",pref.name);name.maxLength=100;ui("label","Lớp");var cls=ui("select");var opt=ui("option","Chọn lớp",cls);opt.value="";for(var ci=1;ci<=9;ci++){var opt=ui("option","9A"+ci,cls);opt.value="9A"+ci;}cls.value=pref.cls;var stt=field("STT (1–50)","number",pref.stt);stt.min=1;stt.max=50;stt.step=1;
       var key=assignment.id+"_"+STORAGE_KEY, current=readReceipt(key), assignmentId=assignment.id;
       if(current&&current.receipt){ui("p","Đã nhận mã bài: "+current.receipt);action("Lưu mã xem nhận xét",function(){downloadBlob(new Blob([JSON.stringify({receipt:current.receipt,secret:current.secret})],{type:"application/json"}),"MaXemNhanXet.json");});}
       action("Xem nhận xét",function(){var rec=readReceipt(key);if(!rec||!rec.receipt)return showMessage("Chưa có mã bài trên máy này.");busy(function(){return api("feedback",{receipt:rec.receipt,secret:rec.secret}).then(function(r){showMessage(r.feedback.status+"\nĐiểm: "+(r.feedback.score===""?"Chưa chấm":r.feedback.score)+"\n"+(r.feedback.comment||"Chưa có nhận xét."));});});});
       action("Nhập mã xem nhận xét",function(){learning("Xem nhận xét");var rc=field("Mã bài","text",""),sec=field("Mã truy cập","password","");action("Xem",function(){busy(function(){return api("feedback",{receipt:rc.value.trim(),secret:sec.value.trim()}).then(function(r){showMessage(r.feedback.status+"\nĐiểm: "+(r.feedback.score===""?"Chưa chấm":r.feedback.score)+"\n"+(r.feedback.comment||"Chưa có nhận xét."));});});});});
       if(current&&!current.receipt&&current.requestId&&current.secret)action("Kiểm tra bài đã lưu",function(){busy(function(){return api("status",{requestId:current.requestId,clientSecret:current.secret}).then(function(r){if(r.saved&&receiptMatches(r,current)){current.receipt=r.receipt;current.createdAt=r.createdAt||"";writeReceipt(key,current);showMessage("Bài đã được nộp.");learningModal.classList.remove("open");}else showMessage("Chưa nhận được bài. Em hãy nộp lại.");});});});
       var progress=ui("p","");progress.setAttribute("role","status");progress.setAttribute("aria-live","polite");
-      var submitButton=action("Nộp bài",function(){
+      var submitButton=action(report.issues.length?"Vẫn nộp bài":"Xác nhận nộp bài",function(){
         if(onlineBusy)return;if(pendingMedia)return showMessage("Ảnh đang được xử lý. Hãy thử lại sau khi ảnh xuất hiện.");var nm=name.value.trim(),cl=cls.value.trim(),no=Number(stt.value);
         if(nm.length<2||nm.length>100||!/^9A[1-9]$/.test(cl)||!Number.isInteger(no)||no<1||no>50||!nodes.length)return showMessage("Hãy điền đúng thông tin và hoàn thành sơ đồ.");
         finishEditing();setStudent({name:nm,cls:cl,stt:String(no)});saveToLocal(false);var state=captureState(),raw=JSON.stringify(state);
