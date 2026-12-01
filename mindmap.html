@@ -1801,7 +1801,7 @@ header.toolbar{gap:6px;padding:7px 10px}
       if(!list.length)return Promise.reject(Error("Chưa có sơ đồ để xuất."));
       var b=bounds(list,g),pad=28,svg=svgEl("svg",{width:b.w+pad*2,height:b.h+pad*2,viewBox:(b.x-pad)+" "+(b.y-pad)+" "+(b.w+pad*2)+" "+(b.h+pad*2),preserveAspectRatio:"xMidYMid meet"});
       svg.appendChild(svgEl("rect",{x:b.x-pad,y:b.y-pad,width:b.w+pad*2,height:b.h+pad*2,fill:"#fff"}));
-      edgesLayer.querySelectorAll("path").forEach(function(p){svg.appendChild(svgEl("path",{d:p.getAttribute("d"),fill:"none",stroke:p.classList.contains("cross-edge")?"#9370a5":"#8d99ae","stroke-dasharray":p.classList.contains("cross-edge")?"6 4":"none","stroke-width":1.8,"stroke-linecap":"round"}));});
+      edgesLayer.querySelectorAll("path").forEach(function(p){var cross=p.classList.contains("cross-edge");svg.appendChild(svgEl("path",{d:p.getAttribute("d"),fill:"none",stroke:cross?"#705184":"#475569","stroke-dasharray":cross?"9 6":"none","stroke-width":cross?2.8:3.6,"stroke-linecap":"round","stroke-linejoin":"round","data-export-edge":cross?"cross":"branch"}));});
       var ctx=document.createElement("canvas").getContext("2d"),missing=0,levels=mindFontLevels(nodes);
       var palette={"theme-blue":["#29a8df","#1d8ec0","#1e293b"],"theme-gray":["#eaecef","#8d99ae","#2b2d42"],"theme-green":["#dcfce7","#4ade80","#14532d"],"theme-yellow":["#fef9c3","#facc15","#713f12"],"theme-pink":["#fce7f3","#f472b6","#831843"]};
       return Promise.all(list.map(function(n){
@@ -1829,10 +1829,11 @@ header.toolbar{gap:6px;padding:7px 10px}
     }
     var paperOrientation="landscape";
     try{if(localStorage.getItem("mindmap_paper_orientation")==="portrait")paperOrientation="portrait";}catch(e){}
+    function paperEdgeWidth(base,scale,cross){return Math.max(base,(cross ? 0.30 : 0.35)/Math.max(scale,0.000001));}
     function makePaper(out,orientation){
       var p=paperPlacement(out.w,out.h,orientation),svg=svgEl("svg",{width:p.w+"mm",height:p.h+"mm",viewBox:"0 0 "+p.w+" "+p.h,preserveAspectRatio:"xMidYMid meet"});
       svg.appendChild(svgEl("rect",{width:p.w,height:p.h,fill:"#fff"}));
-      var content=out.svg.cloneNode(true);content.setAttribute("x",p.x);content.setAttribute("y",p.y);content.setAttribute("width",p.iw);content.setAttribute("height",p.ih);svg.appendChild(content);return svg;
+      var content=out.svg.cloneNode(true);content.setAttribute("x",p.x);content.setAttribute("y",p.y);content.setAttribute("width",p.iw);content.setAttribute("height",p.ih);var scale=Math.min(p.iw/out.w,p.ih/out.h);content.querySelectorAll("[data-export-edge]").forEach(function(edge){var cross=edge.getAttribute("data-export-edge")==="cross",width=paperEdgeWidth(Number(edge.getAttribute("stroke-width")),scale,cross);edge.setAttribute("stroke-width",width);if(cross)edge.setAttribute("stroke-dasharray",(width*3.2)+" "+(width*2.1));});svg.appendChild(content);return svg;
     }
     function makeImagePdf(jpeg,w,h,orientation){
       var p=paperDimensions(orientation),pw=(p.w*72/25.4).toFixed(4),ph=(p.h*72/25.4).toFixed(4),parts=[],offsets=[0],length=0;
