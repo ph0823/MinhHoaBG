@@ -1786,13 +1786,37 @@ header.toolbar{gap:6px;padding:7px 10px}
       svg.appendChild(svgEl("rect",{width:p.w,height:p.h,fill:"#fff"}));
       var content=out.svg.cloneNode(true);content.setAttribute("x",p.x);content.setAttribute("y",p.y);content.setAttribute("width",p.iw);content.setAttribute("height",p.ih);svg.appendChild(content);return svg;
     }
+    function makeImagePdf(jpeg,w,h,orientation){
+      var p=paperDimensions(orientation),pw=(p.w*72/25.4).toFixed(4),ph=(p.h*72/25.4).toFixed(4),parts=[],offsets=[0],length=0;
+      function add(v){var b=typeof v==="string"?Uint8Array.from(v,function(c){return c.charCodeAt(0);}):v;parts.push(b);length+=b.length;}
+      function obj(n,body){offsets[n]=length;add(n+" 0 obj\n");add(body);add("\nendobj\n");}
+      add("%PDF-1.4\n");add(new Uint8Array([37,226,227,207,211,10]));
+      obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+      obj(2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+      obj(3,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pw+" "+ph+"] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");
+      offsets[4]=length;add("4 0 obj\n<< /Type /XObject /Subtype /Image /Width "+w+" /Height "+h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpeg.length+" >>\nstream\n");add(jpeg);add("\nendstream\nendobj\n");
+      var stream="q\n"+pw+" 0 0 "+ph+" 0 0 cm\n/Im0 Do\nQ\n";
+      obj(5,"<< /Length "+stream.length+" >>\nstream\n"+stream+"endstream");
+      var xref=length;add("xref\n0 6\n0000000000 65535 f \n");for(var i=1;i<=5;i++)add(("0000000000"+offsets[i]).slice(-10)+" 00000 n \n");add("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");return new Blob(parts,{type:"application/pdf"});
+    }
+    function preparePaperPdf(out,orientation){
+      return new Promise(function(resolve,reject){
+        var p=paperDimensions(orientation),w=Math.round(p.w*300/25.4),h=Math.round(p.h*300/25.4),svg=makePaper(out,orientation);
+        svg.setAttribute("width",String(w));svg.setAttribute("height",String(h));
+        var blob=new Blob([new XMLSerializer().serializeToString(svg)],{type:"image/svg+xml;charset=utf-8"}),url=URL.createObjectURL(blob),img=new Image();
+        img.onerror=function(){URL.revokeObjectURL(url);reject(Error("Không tạo được PDF. Hãy thử xuất ảnh PNG."));};
+        img.onload=function(){URL.revokeObjectURL(url);try{var c=document.createElement("canvas");c.width=w;c.height=h;var ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);c.toBlob(function(b){if(!b)return reject(Error("Không tạo được PDF."));var fr=new FileReader();fr.onerror=function(){reject(Error("Không đọc được ảnh bản in."));};fr.onload=function(){try{resolve(makeImagePdf(new Uint8Array(fr.result),w,h,orientation));}catch(e){reject(e);}};fr.readAsArrayBuffer(b);},"image/jpeg",.95);}catch(e){reject(e);}};
+        img.src=url;
+      });
+    }
     function showPaperPreview(out){
       learning("Khổ giấy A4");var controls=ui("div");controls.className="paper-controls";
       var portrait=action("A4 đứng",function(){choose("portrait");},controls),landscape=action("A4 ngang",function(){choose("landscape");},controls);
-      var preview=ui("div");preview.className="paper-preview";var info=ui("p");
+      var preview=ui("div");preview.className="paper-preview";var info=ui("p"),pdfBlob=null,pdfEpoch=0,filename=projectFilename();var status=ui("p");status.setAttribute("role","status");
       if(out.missing){var warning=ui("p","Có "+out.missing+" ảnh ngoài không thể đưa vào bản in.");warning.className="paper-warning";}
-      function choose(o){paperOrientation=o;try{localStorage.setItem("mindmap_paper_orientation",o);}catch(e){}var p=paperDimensions(o);portrait.setAttribute("aria-pressed",String(o==="portrait"));landscape.setAttribute("aria-pressed",String(o==="landscape"));preview.textContent="";preview.appendChild(makePaper(out,o));info.textContent=p.w+" × "+p.h+" mm · Vừa một trang · Lề 8 mm";}
-      action("In / Lưu PDF",function(){var p=paperDimensions(paperOrientation),sheet=document.getElementById("printSheet");sheet.textContent="";sheet.appendChild(makePaper(out,paperOrientation));document.getElementById("paperPrintStyle").textContent="@page{size:A4 "+paperOrientation+";margin:0} @media print{body.export-print #printSheet{width:"+p.w+"mm;height:"+p.h+"mm}}";document.body.classList.add("export-print");try{window.print();}catch(e){showMessage("Không mở được hộp thoại in. Hãy mở ứng dụng trực tiếp ngoài Google Sites.");}finally{document.body.classList.remove("export-print");}},controls);
+      function choose(o){paperOrientation=o;try{localStorage.setItem("mindmap_paper_orientation",o);}catch(e){}var p=paperDimensions(o);portrait.setAttribute("aria-pressed",String(o==="portrait"));landscape.setAttribute("aria-pressed",String(o==="landscape"));preview.textContent="";preview.appendChild(makePaper(out,o));info.textContent=p.w+" × "+p.h+" mm · Vừa một trang · Lề 8 mm";pdfBlob=null;pdfButton.disabled=true;status.textContent="Đang chuẩn bị PDF…";var epoch=++pdfEpoch;preparePaperPdf(out,o).then(function(b){if(epoch!==pdfEpoch||!preview.isConnected)return;pdfBlob=b;pdfButton.disabled=false;status.textContent="";},function(e){if(epoch!==pdfEpoch||!preview.isConnected)return;status.textContent=e.message||"Chưa tạo được PDF.";});}
+      var pdfButton=action("Tải PDF",function(){if(pdfBlob)downloadBlob(pdfBlob,filename+"-A4-"+(paperOrientation==="portrait"?"dung":"ngang")+".pdf");},controls);pdfButton.className="primary";
+      action("In trực tiếp",function(){var p=paperDimensions(paperOrientation),sheet=document.getElementById("printSheet");sheet.textContent="";sheet.appendChild(makePaper(out,paperOrientation));document.getElementById("paperPrintStyle").textContent="@page{size:A4 "+paperOrientation+";margin:0} @media print{body.export-print #printSheet{width:"+p.w+"mm;height:"+p.h+"mm}}";document.body.classList.add("export-print");try{window.print();}catch(e){showMessage("Không mở được hộp thoại in. Hãy mở ứng dụng trực tiếp ngoài Google Sites.");}finally{document.body.classList.remove("export-print");}status.textContent="Nếu không thấy hộp thoại in, chọn Tải PDF rồi mở tệp để in.";},controls);
       choose(paperOrientation);
     }
     var exporting=false;
