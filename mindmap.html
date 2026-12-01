@@ -492,12 +492,12 @@ header.toolbar{gap:6px;padding:7px 10px}
         <button class="swatch" data-theme="theme-pink" style="background:#fce7f3" title="Hồng"></button>
       </div><button class="danger" id="btnDelete">Xóa nhánh</button></div></div>
       <div class="tool-section"><strong>Bố cục</strong><div><button id="btnAutoLayout">Sắp xếp</button><button id="btnCollapse">Thu gọn nhánh</button><button id="btnCross">Liên kết chéo</button><button id="btnTemplate">Mẫu sơ đồ</button></div></div>
-      <div class="tool-section"><strong>Xuất và sao lưu</strong><div><button id="btnPng">Ảnh PNG</button><button id="btnPrint">PDF / In</button><button id="btnSaveJson">Lưu JSON</button><button id="btnOpenJson">Mở JSON</button><button id="btnSvg">Ảnh SVG</button></div></div>
+      <div class="tool-section"><strong>Xuất và sao lưu</strong><div><button id="btnPng">Ảnh PNG</button><button id="btnPrint">A4 / In PDF</button><button id="btnSaveJson">Xuất JSON</button><button id="btnOpenJson">Nhập JSON</button><button id="btnSvg">Ảnh SVG</button></div></div>
       <div class="tool-section"><strong>Khác</strong><div><button id="btnCheck">Tự kiểm tra</button><button id="btnHelp">Hướng dẫn</button><button id="btnTeacher">Giáo viên</button><button id="btnClearAll" class="danger">Xóa nội dung sơ đồ</button></div></div>
     </div>
     <div id="exportMenu" hidden></div>
     <div id="studentInfo" hidden aria-label="Thông tin học sinh"><label for="studentClass">Lớp</label><select id="studentClass"><option value="">Chọn lớp</option><option value="9A1">9A1</option><option value="9A2">9A2</option><option value="9A3">9A3</option><option value="9A4">9A4</option><option value="9A5">9A5</option><option value="9A6">9A6</option><option value="9A7">9A7</option><option value="9A8">9A8</option><option value="9A9">9A9</option></select><label for="studentStt">STT</label><input id="studentStt" type="number" min="1" max="50" step="1" placeholder="STT" inputmode="numeric"><label for="studentName">Họ tên</label><input id="studentName" type="text" maxlength="100" placeholder="Nhập họ và tên" autocomplete="off"><button id="btnStudentDone" type="button">Xong</button></div>
-    <input type="file" id="fileOpenInput" accept=".json" style="display:none" />
+    <input type="file" id="fileOpenInput" accept=".json,application/json" style="display:none" />
   </header>
 
   <!-- Vùng vẽ sơ đồ -->
@@ -622,15 +622,17 @@ header.toolbar{gap:6px;padding:7px 10px}
     body.presenting .node{cursor:default}
     body.presenting .collapse-badge{display:none}
     #printSheet{display:none}
-    @page{size:A4 landscape;margin:8mm}
+    .paper-controls{display:flex;flex-wrap:wrap;align-items:center}.paper-controls button{margin-right:6px}.paper-preview{background:#e2e8f0;padding:12px;display:flex;justify-content:center;align-items:center;overflow:hidden}.paper-preview svg{display:block;width:auto;height:auto;max-width:100%;max-height:56vh;background:white;box-shadow:0 2px 8px #94a3b8}.paper-controls button[aria-pressed="true"]{background:#0879b1;color:white}.paper-warning{color:#a16207!important}
+    @page{size:A4 landscape;margin:0}
     @media print{
       body{height:auto!important;overflow:visible!important}
       body.export-print>*:not(#printSheet){display:none!important}
-      body.export-print #printSheet{display:block!important;width:280mm;height:193mm}
+      body.export-print{margin:0!important;padding:0!important}body.export-print #printSheet{display:block!important;width:297mm;height:210mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
       #printSheet svg{display:block;width:100%;height:100%}
     }
     @media(max-width:680px){.brand{display:none}.toolbar button{font-size:12px;padding:5px 7px}#projectLabel{max-width:100%}.statusbar{gap:4px}}
   </style>
+  <style id="paperPrintStyle"></style>
   <script src="mindmap-config.js?v=3.2"></script>
   <script>
     const LINK_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>`;
@@ -1579,25 +1581,26 @@ header.toolbar{gap:6px;padding:7px 10px}
     });
 
     const fileOpenInput = document.getElementById("fileOpenInput");
-    document.getElementById("btnOpenJson").addEventListener("click", () => fileOpenInput.click());
+    document.getElementById("btnOpenJson").addEventListener("click",function(){if(!storageReady||projectSwitching||presentation)return;finishEditing();fileOpenInput.value="";fileOpenInput.click();});
     fileOpenInput.addEventListener("change",function(e){
       var file=e.target.files[0];fileOpenInput.value="";
-      if(!file || !storageReady)return;
+      if(!file || !storageReady||projectSwitching)return;
       if(file.size>MAX_PROJECT){showMessage("Tệp quá lớn để mở.");return;}
       var reader=new FileReader(), key=STORAGE_KEY;
       reader.onload=function(){
-        if(key!==STORAGE_KEY)return;
+        if(key!==STORAGE_KEY||projectSwitching)return;
         try{
-          var project=validateProject(JSON.parse(reader.result));
+          var raw=JSON.parse(reader.result);if(raw&&Array.isArray(raw.nodes)&&raw.nodes.some(function(n){return n&&(n.imageAsset||n.linkAsset);}))throw Error("Tệp chỉ chứa tham chiếu tài nguyên máy chủ. Hãy tải bản JSON đầy đủ từ chế độ giáo viên.");
+          var project=validateProject(raw);
           function apply(){
-            finishEditing();imageEpoch++;nodes=project.nodes;if(project.student)setStudent(project.student);panX=project.panX;panY=project.panY;zoom=project.zoom;
+            if(key!==STORAGE_KEY||projectSwitching)return;finishEditing();imageEpoch++;nodes=project.nodes;panX=project.panX;panY=project.panY;zoom=project.zoom;
             selectedId=nodes.length?nodes[0].id:null;renderAll();saveToLocal();
           }
-          if(nodes.length)showMessage("Mở tệp sẽ thay sơ đồ hiện tại. Em có thể dùng Hoàn tác để khôi phục.",apply,"Mở sơ đồ");
+          if(nodes.length)showMessage("Nhập "+project.nodes.length+" nhánh sẽ thay nội dung sơ đồ hiện tại. Thông tin học sinh hiện tại được giữ nguyên. Có thể dùng Hoàn tác để khôi phục nội dung.",apply,"Nhập JSON");
           else apply();
         }catch(err){console.warn("Mindmap import",err);showMessage(err instanceof SyntaxError?"Không đọc được tệp JSON.":err.message || "Tệp không hợp lệ.");}
       };
-      reader.onerror=function(){showMessage("Không đọc được tệp.");};
+      reader.onerror=reader.onabort=function(){showMessage("Không đọc được tệp.");};
       reader.readAsText(file);
     });
 
@@ -1771,15 +1774,34 @@ header.toolbar{gap:6px;padding:7px 10px}
       })).then(function(groups){groups.forEach(function(g){svg.appendChild(g);});return {svg:svg,missing:missing,w:b.w+pad*2,h:b.h+pad*2};});
     }
     function downloadBlob(blob,name){var url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1500);}
+    function paperDimensions(orientation){return orientation==="portrait"?{w:210,h:297}:{w:297,h:210};}
+    function paperPlacement(w,h,orientation){
+      var p=paperDimensions(orientation),margin=8,scale=Math.min((p.w-2*margin)/Math.max(1,w),(p.h-2*margin)/Math.max(1,h));
+      return {w:p.w,h:p.h,x:(p.w-w*scale)/2,y:(p.h-h*scale)/2,iw:w*scale,ih:h*scale};
+    }
+    var paperOrientation="landscape";
+    try{if(localStorage.getItem("mindmap_paper_orientation")==="portrait")paperOrientation="portrait";}catch(e){}
+    function makePaper(out,orientation){
+      var p=paperPlacement(out.w,out.h,orientation),svg=svgEl("svg",{width:p.w+"mm",height:p.h+"mm",viewBox:"0 0 "+p.w+" "+p.h,preserveAspectRatio:"xMidYMid meet"});
+      svg.appendChild(svgEl("rect",{width:p.w,height:p.h,fill:"#fff"}));
+      var content=out.svg.cloneNode(true);content.setAttribute("x",p.x);content.setAttribute("y",p.y);content.setAttribute("width",p.iw);content.setAttribute("height",p.ih);svg.appendChild(content);return svg;
+    }
+    function showPaperPreview(out){
+      learning("Khổ giấy A4");var controls=ui("div");controls.className="paper-controls";
+      var portrait=action("A4 đứng",function(){choose("portrait");},controls),landscape=action("A4 ngang",function(){choose("landscape");},controls);
+      var preview=ui("div");preview.className="paper-preview";var info=ui("p");
+      if(out.missing){var warning=ui("p","Có "+out.missing+" ảnh ngoài không thể đưa vào bản in.");warning.className="paper-warning";}
+      function choose(o){paperOrientation=o;try{localStorage.setItem("mindmap_paper_orientation",o);}catch(e){}var p=paperDimensions(o);portrait.setAttribute("aria-pressed",String(o==="portrait"));landscape.setAttribute("aria-pressed",String(o==="landscape"));preview.textContent="";preview.appendChild(makePaper(out,o));info.textContent=p.w+" × "+p.h+" mm · Vừa một trang · Lề 8 mm";}
+      action("In / Lưu PDF",function(){var p=paperDimensions(paperOrientation),sheet=document.getElementById("printSheet");sheet.textContent="";sheet.appendChild(makePaper(out,paperOrientation));document.getElementById("paperPrintStyle").textContent="@page{size:A4 "+paperOrientation+";margin:0} @media print{body.export-print #printSheet{width:"+p.w+"mm;height:"+p.h+"mm}}";document.body.classList.add("export-print");try{window.print();}catch(e){showMessage("Không mở được hộp thoại in. Hãy mở ứng dụng trực tiếp ngoài Google Sites.");}finally{document.body.classList.remove("export-print");}},controls);
+      choose(paperOrientation);
+    }
     var exporting=false;
     function exportMap(type){
       if(exporting||!storageReady||projectSwitching)return;
       exporting=true;hideMenus();var filename=projectFilename();
       makeExport().then(function(out){
         if(type==="pdf"){
-          var sheet=document.getElementById("printSheet");sheet.textContent="";sheet.appendChild(out.svg);document.body.classList.add("export-print");
-          // Second explicit click preserves user activation in embedded browsers.
-          showMessage((out.missing?"Có "+out.missing+" ảnh ngoài không thể đưa vào bản in.\n":"")+"Chọn Xác nhận để in hoặc lưu PDF khổ A4 ngang.",function(){try{window.print();}finally{document.body.classList.remove("export-print");}},"Xuất PDF");
+          showPaperPreview(out);
         }else{
           var blob=new Blob([new XMLSerializer().serializeToString(out.svg)],{type:"image/svg+xml;charset=utf-8"});
           if(type==="svg")downloadBlob(blob,filename+".svg");
