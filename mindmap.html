@@ -1757,6 +1757,43 @@ header.toolbar{gap:6px;padding:7px 10px}
         var line="";Array.from(p).forEach(function(ch){if(line&&ctx.measureText(line+ch).width>width){lines.push(line);line=ch;}else line+=ch;});lines.push(line);
       });return lines;
     }
+    // Measure the browser's actual line breaks before any asynchronous image fetch.
+    function exportTextLayout(el,t,d,n,ctx,levels){
+      var size=mindFontSize(n,levels),weight=!n.parentId||n.theme==="theme-blue"?700:600;
+      var style=t?window.getComputedStyle(t):null,family=style?style.fontFamily:"Arial, sans-serif";
+      if(style){size=parseFloat(style.fontSize)||size;weight=style.fontWeight||weight;}
+      ctx.font=weight+" "+size+"px "+family;
+      var lh=style?parseFloat(style.lineHeight)||size*1.35:size*1.35;
+      var x=t?t.offsetLeft:16,y=t?t.offsetTop:9,w=Math.max(1,Math.min(t?t.offsetWidth:d.w-32,d.w-x-2)),h=Math.max(1,Math.min(t?t.offsetHeight:d.h-y-9,d.h-y-2));
+      var align=normalizeTextAlign(n.textAlign),lines=[],measured=false;
+      if(t&&el&&t.isConnected){
+        var er=el.getBoundingClientRect(),scale=er.width/el.offsetWidth;
+        if(scale>0){
+          var walker=document.createTreeWalker(t,NodeFilter.SHOW_TEXT,null,false),range=document.createRange(),tn,last=null;
+          while((tn=walker.nextNode())){
+            var offset=0;Array.from(tn.nodeValue||"").forEach(function(ch){
+              var start=offset;offset+=ch.length;if(ch==="\n"||ch==="\r"){last=null;return;}
+              range.setStart(tn,start);range.setEnd(tn,offset);var rect=range.getBoundingClientRect();
+              if(!rect.height)return;
+              var top=(rect.top-er.top)/scale,left=(rect.left-er.left)/scale;
+              if(!last||Math.abs(last.top-top)>1){last={text:"",top:top,left:left};lines.push(last);}
+              last.text+=ch;
+            });
+          }
+          if(range.detach)range.detach();
+          measured=lines.length>0;
+        }
+      }
+      if(!measured){lines=wrapText(n.text,w,ctx).map(function(v,i){return {text:v,top:y+i*lh,left:x};});}
+      // Fit all lines into the measured text area, including font metric differences.
+      var ascent=size*.82,descent=size*.23;
+      var metrics=ctx.measureText("Áỹ");if(metrics.actualBoundingBoxAscent>0)ascent=Math.max(ascent,metrics.actualBoundingBoxAscent);if(metrics.actualBoundingBoxDescent>0)descent=Math.max(descent,metrics.actualBoundingBoxDescent);
+      var first=lines.length?lines[0].top:y,lastTop=lines.length?lines[lines.length-1].top:first;
+      var maxWidth=0;lines.forEach(function(l){maxWidth=Math.max(maxWidth,ctx.measureText(l.text).width);});
+      var neededH=Math.max(lh,lastTop-first+lh),factor=Math.min(1,Math.max(1,w-1)/Math.max(1,maxWidth),h/neededH);
+      var font=size*factor,used=neededH*factor,top=y+Math.max(0,(h-used)/2),baseline=(lh-ascent-descent)/2+ascent;
+      return {font:font,weight:weight,family:family,align:align,lines:lines.map(function(l){return {text:l.text,x:x+(align==="left"?0:align==="right"?w:w/2),y:top+(l.top-first+baseline)*factor};})};
+    }
     function makeExport(){
       finishEditing();renderEdges();
       var list=visibleNodes().map(function(n){return Object.assign({},n);}),g=geometry(),els=Object.create(null);
@@ -1769,16 +1806,15 @@ header.toolbar{gap:6px;padding:7px 10px}
       var palette={"theme-blue":["#29a8df","#1d8ec0","#1e293b"],"theme-gray":["#eaecef","#8d99ae","#2b2d42"],"theme-green":["#dcfce7","#4ade80","#14532d"],"theme-yellow":["#fef9c3","#facc15","#713f12"],"theme-pink":["#fce7f3","#f472b6","#831843"]};
       return Promise.all(list.map(function(n){
         var el=els[n.id],d=g[n.id]||{w:150,h:48},p=palette[n.theme]||palette["theme-gray"],t=el&&el.querySelector(".node-text"),im=el&&el.querySelector(".node-img");
-        var tw=t?t.offsetWidth:d.w-32,th=t?t.offsetTop:9,iw=im?im.offsetWidth:0,ih=im?im.offsetHeight:0,iy=im?im.offsetTop:8;
+        var layout=exportTextLayout(el,t,d,n,ctx,levels),iw=im?im.offsetWidth:0,ih=im?im.offsetHeight:0,iy=im?im.offsetTop:8;
         return fetchExportImage(n.image).then(function(data){
           var group=svgEl("g",{});group.appendChild(svgEl("rect",{x:n.x,y:n.y,width:d.w,height:d.h,rx:12,fill:p[0],stroke:p[1],"stroke-width":1.5}));
           if(n.image){
             if(data){var image=svgEl("image",{x:n.x+(d.w-iw)/2,y:n.y+iy,width:Math.max(iw,1),height:Math.max(ih,1)});image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",data);group.appendChild(image);}
             else {missing++;group.appendChild(svgEl("text",{x:n.x+d.w/2,y:n.y+iy+14,"text-anchor":"middle","font-size":11,fill:"#64748b"},"[Ảnh ngoài không xuất được]"));}
           }
-          var fontSize=mindFontSize(n,levels),weight=!n.parentId||n.theme==="theme-blue"?700:600;ctx.font=weight+" "+fontSize+"px Arial";
-          var lines=wrapText(n.text,Math.max(20,tw),ctx),align=normalizeTextAlign(n.textAlign),tx=n.x+(t?t.offsetLeft:16),anchor=align==="left"?"start":align==="right"?"end":"middle";tx+=align==="left"?0:align==="right"?tw:tw/2;
-          lines.forEach(function(line,i){group.appendChild(svgEl("text",{x:tx,y:n.y+th+fontSize+i*fontSize*1.35,"font-family":"Arial, sans-serif","font-size":fontSize,"font-weight":weight,"text-anchor":anchor,fill:normalizeTextColor(n.textColor)||p[2]},line));});
+          var anchor=layout.align==="left"?"start":layout.align==="right"?"end":"middle";
+          layout.lines.forEach(function(line){var txt=svgEl("text",{x:n.x+line.x,y:n.y+line.y,"font-family":layout.family,"font-size":layout.font,"font-weight":layout.weight,"text-anchor":anchor,fill:normalizeTextColor(n.textColor)||p[2]},line.text);txt.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");group.appendChild(txt);});
           if(n.link){var badge=svgEl("text",{x:n.x+d.w-9,y:n.y+10,"text-anchor":"end",fill:"#075985","font-size":12},"↗");if(validHttp(n.link)){var a=svgEl("a",{target:"_blank"});a.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",n.link);a.appendChild(badge);group.appendChild(a);}else group.appendChild(badge);}
           if(n.collapsed)group.appendChild(svgEl("text",{x:n.x+d.w-6,y:n.y+d.h-3,"font-size":10,"text-anchor":"end",fill:"#075985"},"+"));
           return group;
