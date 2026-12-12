@@ -1,220 +1,282 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Excel Pixel Paint - Fixed Eraser</title>
-    <style>
-        :root {
-            --excel-green: #217346;
-            --header-bg: #f8f9fa;
-            --grid-line: #d1d1d1;
-        }
-
-        body {
-            margin: 0; display: flex; flex-direction: column; height: 100vh;
-            font-family: 'Segoe UI', system-ui, sans-serif; background: #e6e6e6;
-        }
-
-        .toolbar {
-            padding: 10px 20px; background: white; border-bottom: 1px solid #ccc;
-            display: flex; gap: 15px; align-items: center; z-index: 10;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-        }
-
-        .tool-group { display: flex; gap: 2px; background: #eee; padding: 3px; border-radius: 4px; }
-
-        .btn {
-            padding: 8px 15px; cursor: pointer; border-radius: 3px; border: none;
-            font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 5px;
-        }
-
-        .btn-tool { background: transparent; color: #444; }
-        .btn-tool.active { background: white; color: var(--excel-green); box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
-        
-        .btn-save { background: #0078d4; color: white; margin-left: auto; }
-        .btn-clear { background: #d93025; color: white; }
-
-        input[type="number"] { width: 55px; padding: 5px; border: 1px solid #ccc; }
-        input[type="color"] { width: 40px; height: 34px; border: 1px solid #ccc; cursor: pointer; padding: 0; }
-
-        .workspace { flex: 1; overflow: auto; padding: 30px; display: flex; justify-content: center; }
-        #paintContainer { background: white; position: relative; box-shadow: 0 0 20px rgba(0,0,0,0.1); }
-        canvas { display: block; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tô màu Pixel – Lớp học sáng tạo</title>
+<style>
+:root{--green:#217346;--line:#d1d5db}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;font:14px "Segoe UI",Arial,sans-serif;background:#e9edf1;color:#1f2937}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:#fff;border-bottom:1px solid #d1d5db;box-shadow:0 1px 4px #0001;z-index:2}
+.group{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.group:not(:first-child){border-left:1px solid #e5e7eb;padding-left:9px}
+button{font:inherit;cursor:pointer;border:1px solid #d1d5db;background:#f8fafc;border-radius:6px;padding:7px 10px;white-space:nowrap;color:inherit}
+button:hover{background:#edf2f7}
+button:focus-visible,input:focus-visible{outline:3px solid #93c5fd;outline-offset:1px}
+button.active{background:#dcfce7;border-color:#22c55e;color:#14532d}
+button:disabled{opacity:.42;cursor:default}
+button.danger{background:#fee2e2;color:#991b1b;border-color:#fecaca}
+button.save{background:#0879c7;color:#fff;border-color:#0879c7}
+button.save:hover{background:#0369a1}
+input[type=number]{width:57px;height:34px;padding:5px;border:1px solid #cbd5e1;border-radius:5px}
+input[type=color]{width:36px;height:34px;padding:2px;border:1px solid #cbd5e1;border-radius:5px;cursor:pointer;background:#fff}
+.palette{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.swatch{width:30px;height:30px;min-width:30px;padding:0;border:1px solid #9ca3af;border-radius:6px;position:relative}
+.swatch.active{outline:3px solid #2563eb;outline-offset:1px;border-color:#fff}
+.swatch.active:after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-shadow:0 1px 3px #000,0 0 3px #000;font-weight:900}
+.workspace{flex:1;min-height:0;overflow:auto;padding:20px;position:relative}
+#paintContainer{width:max-content;background:#fff;margin:auto;box-shadow:0 1px 10px #0002}
+canvas{display:block;touch-action:none;cursor:crosshair}
+.status{background:#fff;border-top:1px solid #d1d5db;padding:5px 12px;font-size:12px;color:#64748b;display:flex;justify-content:space-between;gap:8px}
+.status span{white-space:nowrap}
+.tip{font-size:12px;color:#64748b}
+@media(max-width:900px){.toolbar{gap:6px;padding:7px}.group:not(:first-child){border-left:0;padding-left:0}.workspace{padding:8px}.swatch{width:32px;height:32px}}
+</style>
 </head>
 <body>
-
 <div class="toolbar">
-    <div style="display: flex; align-items: center; gap: 8px;">
-        <strong>Cỡ:</strong>
-        <input type="number" id="rows" value="100"> x <input type="number" id="cols" value="100">
-        <button class="btn" onclick="initApp()" style="background: #ddd;">Đổi</button>
-    </div>
-
-    <div class="tool-group">
-        <button id="btnPencil" class="btn btn-tool active" onclick="setMode('pencil')">✏️ Bút (B)</button>
-        <button id="btnEraser" class="btn btn-tool" onclick="setMode('eraser')">🧽 Tẩy (E)</button>
-    </div>
-
-    <input type="color" id="colorPicker" value="#000000">
-
-    <button class="btn btn-clear" onclick="clearCanvas()">Xóa hết</button>
-    <button class="btn btn-save" onclick="saveImage()">💾 Lưu file</button>
+ <div class="group">
+  <strong>Cỡ lưới</strong>
+  <input type="number" id="rows" min="4" max="150" value="32" aria-label="Số hàng"> ×
+  <input type="number" id="cols" min="4" max="150" value="32" aria-label="Số cột">
+  <button id="btnResize">Đổi</button>
+  <select id="presets" aria-label="Kích thước mẫu" style="height:34px;border:1px solid #cbd5e1;border-radius:5px;background:#fff">
+   <option value="">Kích thước mẫu</option><option value="16">16 × 16</option><option value="32">32 × 32</option>
+   <option value="50">50 × 50</option><option value="100">100 × 100</option>
+  </select>
+ </div>
+ <div class="group">
+  <button id="btnPencil" class="active" title="Bút (B)">✏️ Bút (B)</button>
+  <button id="btnEraser" title="Tẩy (E)">Tẩy (E)</button>
+  <button id="btnUndo" title="Hoàn tác (Ctrl+Z)">↶ Hoàn tác</button>
+  <button id="btnRedo" title="Làm lại (Ctrl+Y)">↷ Làm lại</button>
+ </div>
+ <div class="group palette" id="palette" aria-label="Bảng màu cơ bản"></div>
+ <div class="group"><label for="colorPicker">Màu khác</label><input type="color" id="colorPicker" value="#000000"></div>
+ <div class="group"><button id="btnClear" class="danger">Xóa hết</button></div>
+ <div class="group">
+  <button id="btnOpen">Mở bản vẽ</button>
+  <button id="btnProject">Lưu bản vẽ</button>
+  <button id="btnSave" class="save">Lưu ảnh PNG</button>
+  <input type="file" accept=".json,application/json" id="fileInput" hidden>
+ </div>
 </div>
-
-<div class="workspace">
-    <div id="paintContainer">
-        <canvas id="mainCanvas"></canvas>
-    </div>
-</div>
-
+<div class="workspace" id="workspace"><div id="paintContainer"><canvas id="mainCanvas" aria-label="Khung tô màu pixel"></canvas></div></div>
+<div class="status"><span id="statusText" role="status">Sẵn sàng tô màu.</span><span class="tip">B: Bút · E: Tẩy · Ctrl+Z: Hoàn tác</span></div>
 <script>
-    const canvas = document.getElementById('mainCanvas');
-    const ctx = canvas.getContext('2d', { alpha: false });
-    const colorPicker = document.getElementById('colorPicker');
-    const cellSize = 22;
-    
-    let isDrawing = false;
-    let currentMode = 'pencil';
-    let gridData = {}; 
-
-    function setMode(mode) {
-        currentMode = mode;
-        document.getElementById('btnPencil').classList.toggle('active', mode === 'pencil');
-        document.getElementById('btnEraser').classList.toggle('active', mode === 'eraser');
-    }
-
-    // Phím tắt bàn phím
-    window.addEventListener('keydown', (e) => {
-        if (e.key.toLowerCase() === 'e') setMode('eraser');
-        if (e.key.toLowerCase() === 'b') setMode('pencil');
-    });
-
-    function initApp() {
-        const rows = parseInt(document.getElementById('rows').value) || 50;
-        const cols = parseInt(document.getElementById('cols').value) || 50;
-        canvas.width = cols * cellSize;
-        canvas.height = rows * cellSize;
-
-        const saved = localStorage.getItem('pixelArt_Data_V3');
-        if (saved) gridData = JSON.parse(saved);
-        
-        renderFull();
-    }
-
-    // Vẽ lại toàn bộ Canvas
-    function renderFull() {
-        const rows = canvas.height / cellSize;
-        const cols = canvas.width / cellSize;
-
-        // Nền trắng
-        ctx.fillStyle = "white";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        // Vẽ các ô màu
-        for (let key in gridData) {
-            const [c, r] = key.split('-').map(Number);
-            drawCell(c, r, gridData[key]);
-        }
-
-        // Vẽ lưới tổng thể
-        drawGridLines();
-    }
-
-    // Vẽ đường lưới mảnh chuẩn Excel
-    function drawGridLines() {
-        ctx.beginPath();
-        ctx.strokeStyle = "#d1d1d1";
-        ctx.lineWidth = 1;
-        
-        // Vẽ các đường dọc và ngang
-        for (let i = 0; i <= canvas.width; i += cellSize) {
-            ctx.moveTo(i + 0.5, 0);
-            ctx.lineTo(i + 0.5, canvas.height);
-        }
-        for (let j = 0; j <= canvas.height; j += cellSize) {
-            ctx.moveTo(0, j + 0.5);
-            ctx.lineTo(canvas.width, j + 0.5);
-        }
-        ctx.stroke();
-    }
-
-    // Vẽ hoặc Xóa 1 ô cụ thể
-    function drawCell(col, row, color) {
-        const x = col * cellSize;
-        const y = row * cellSize;
-
-        if (color) {
-            // Chế độ bút vẽ: Tô màu ô và vẽ lại viền bao quanh chính nó
-            ctx.fillStyle = color;
-            ctx.fillRect(x + 1, y + 1, cellSize - 1, cellSize - 1);
-        } else {
-            // Chế độ tẩy: Trả về màu trắng
-            ctx.fillStyle = "white";
-            ctx.fillRect(x + 1, y + 1, cellSize - 1, cellSize - 1);
-        }
-    }
-
-    function paint(e) {
-        if (!isDrawing) return;
-        const rect = canvas.getBoundingClientRect();
-        const col = Math.floor((e.clientX - rect.left) / cellSize);
-        const row = Math.floor((e.clientY - rect.top) / cellSize);
-        
-        if (col >= 0 && col < canvas.width/cellSize && row >= 0 && row < canvas.height/cellSize) {
-            const key = `${col}-${row}`;
-            
-            if (currentMode === 'pencil') {
-                const color = colorPicker.value;
-                if (gridData[key] === color) return; // Tránh vẽ đè cùng màu
-                gridData[key] = color;
-                drawCell(col, row, color);
-            } else {
-                if (!gridData[key]) return; // Đã trắng rồi thì thôi
-                delete gridData[key];
-                drawCell(col, row, null);
-            }
-        }
-    }
-
-    async function saveImage() {
-        try {
-            if ('showSaveFilePicker' in window) {
-                const handle = await window.showSaveFilePicker({
-                    suggestedName: 'excel-art.png',
-                    types: [{ description: 'PNG Image', accept: {'image/png': ['.png']} }],
-                });
-                const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
-                const writable = await handle.createWritable();
-                await writable.write(blob);
-                await writable.close();
-            } else {
-                const link = document.createElement('a');
-                link.download = `excel-art.png`;
-                link.href = canvas.toDataURL("image/png");
-                link.click();
-            }
-        } catch (err) { if (err.name !== 'AbortError') console.error(err); }
-    }
-
-    function clearCanvas() {
-        if (confirm("Xóa sạch vùng vẽ?")) {
-            gridData = {};
-            localStorage.removeItem('pixelArt_Data_V3');
-            renderFull();
-        }
-    }
-
-    canvas.addEventListener('mousedown', (e) => { isDrawing = true; paint(e); });
-    window.addEventListener('mousemove', paint);
-    window.addEventListener('mouseup', () => {
-        if(isDrawing) localStorage.setItem('pixelArt_Data_V3', JSON.stringify(gridData));
-        isDrawing = false;
-    });
-
-    canvas.addEventListener('dragstart', (e) => e.preventDefault());
-    initApp();
+(function(){
+"use strict";
+var canvas=document.getElementById("mainCanvas"),ctx=canvas.getContext("2d",{alpha:false});
+var rowsInput=document.getElementById("rows"),colsInput=document.getElementById("cols");
+var colorPicker=document.getElementById("colorPicker"),workspace=document.getElementById("workspace");
+var CELL=22,STORAGE="pixelArt_Data_V3",PROJECT_STORAGE="topixel_project_v4";
+var rows=32,cols=32,gridData={},mode="pencil",drawing=false,lastKey="",stroke=null;
+var undoStack=[],redoStack=[],MAX_HISTORY=60,saveTimer=null;
+var colors=[
+ ["Đen","#000000"],["Xám","#808080"],["Trắng","#FFFFFF"],["Đỏ","#EF4444"],
+ ["Cam","#F97316"],["Vàng","#FACC15"],["Xanh lá","#22C55E"],["Xanh lá đậm","#15803D"],
+ ["Xanh dương","#3B82F6"],["Xanh biển đậm","#1D4ED8"],["Tím","#A855F7"],["Hồng","#EC4899"],
+ ["Nâu","#92400E"],["Be","#F5DEB3"],["Xanh nhạt","#7DD3FC"],["Hồng nhạt","#FBCFE8"]
+];
+function el(id){return document.getElementById(id)}
+function notice(t){el("statusText").textContent=t}
+function validSize(n){return Number.isInteger(n)&&n>=4&&n<=150}
+function key(col,row){return col+"-"+row}
+function coords(k){var p=k.split("-");return [+p[0],+p[1]]}
+function inside(c,r){return c>=0&&c<cols&&r>=0&&r<rows}
+function safeColor(c){return /^#[0-9a-fA-F]{6}$/.test(c)}
+function persist(){
+ try{
+  localStorage.setItem(PROJECT_STORAGE,JSON.stringify({version:4,rows:rows,cols:cols,cells:gridData}));
+  localStorage.setItem(STORAGE,JSON.stringify(gridData));
+  notice("Đã lưu bản nháp trên thiết bị.");
+ }catch(e){notice("Không thể lưu bản nháp trên thiết bị. Hãy tải bản vẽ xuống máy.")}
+}
+function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,500)}
+function setMode(m){
+ mode=m;el("btnPencil").classList.toggle("active",m==="pencil");
+ el("btnEraser").classList.toggle("active",m==="eraser")
+}
+function setColor(c){
+ if(!safeColor(c))return;
+ colorPicker.value=c.toLowerCase();
+ var buttons=document.querySelectorAll(".swatch");
+ for(var i=0;i<buttons.length;i++)buttons[i].classList.toggle("active",buttons[i].getAttribute("data-color").toLowerCase()===c.toLowerCase());
+ setMode("pencil")
+}
+function makePalette(){
+ var p=el("palette");colors.forEach(function(item){
+  var b=document.createElement("button");b.type="button";b.className="swatch";
+  b.style.background=item[1];b.title=item[0];b.setAttribute("aria-label","Chọn màu "+item[0]);b.setAttribute("data-color",item[1]);
+  b.addEventListener("click",function(){setColor(item[1])});p.appendChild(b)
+ });setColor("#000000")
+}
+function drawCell(c,r,color){
+ ctx.fillStyle=color||"#ffffff";ctx.fillRect(c*CELL+1,r*CELL+1,CELL-1,CELL-1)
+}
+function fullRender(){
+ canvas.width=cols*CELL;canvas.height=rows*CELL;ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+ Object.keys(gridData).forEach(function(k){var cr=coords(k);if(inside(cr[0],cr[1])&&safeColor(gridData[k]))drawCell(cr[0],cr[1],gridData[k])});
+ ctx.beginPath();ctx.strokeStyle="#d1d1d1";ctx.lineWidth=1;
+ for(var x=0;x<=cols;x++){ctx.moveTo(x*CELL+.5,0);ctx.lineTo(x*CELL+.5,canvas.height)}
+ for(var y=0;y<=rows;y++){ctx.moveTo(0,y*CELL+.5);ctx.lineTo(canvas.width,y*CELL+.5)}
+ ctx.stroke()
+}
+function refreshHistory(){el("btnUndo").disabled=!undoStack.length;el("btnRedo").disabled=!redoStack.length}
+function record(change){
+ if(!change||!change.length)return;
+ undoStack.push(change);if(undoStack.length>MAX_HISTORY)undoStack.shift();redoStack=[];refreshHistory();scheduleSave()
+}
+function applyChange(change,forward){
+ change.forEach(function(e){var value=forward?e.after:e.before,cr=coords(e.key);
+  if(value)gridData[e.key]=value;else delete gridData[e.key];
+  drawCell(cr[0],cr[1],value)
+ });scheduleSave()
+}
+function undo(){if(!undoStack.length)return;var c=undoStack.pop();applyChange(c,false);redoStack.push(c);refreshHistory()}
+function redo(){if(!redoStack.length)return;var c=redoStack.pop();applyChange(c,true);undoStack.push(c);refreshHistory()}
+function paintAt(clientX,clientY){
+ var rect=canvas.getBoundingClientRect();
+ var c=Math.floor((clientX-rect.left)/CELL),r=Math.floor((clientY-rect.top)/CELL);
+ if(!inside(c,r))return;
+ var k=key(c,r);if(k===lastKey)return;lastKey=k;
+ var after=mode==="pencil"?colorPicker.value.toLowerCase():null;
+ var before=gridData[k]||null;if(before===after)return;
+ if(!Object.prototype.hasOwnProperty.call(stroke,k))stroke[k]={key:k,before:before,after:after};
+ else stroke[k].after=after;
+ if(after)gridData[k]=after;else delete gridData[k];
+ drawCell(c,r,after)
+}
+function lineTo(x0,y0,x1,y1){
+ var rect=canvas.getBoundingClientRect();
+ var c0=Math.floor((x0-rect.left)/CELL),r0=Math.floor((y0-rect.top)/CELL);
+ var c1=Math.floor((x1-rect.left)/CELL),r1=Math.floor((y1-rect.top)/CELL);
+ var dx=Math.abs(c1-c0),dy=Math.abs(r1-r0),sx=c0<c1?1:-1,sy=r0<r1?1:-1,err=dx-dy;
+ for(var i=0;i<Math.max(cols,rows)*3;i++){
+  if(inside(c0,r0)){
+   var k=key(c0,r0),after=mode==="pencil"?colorPicker.value.toLowerCase():null,before=gridData[k]||null;
+   if(before!==after){if(!Object.prototype.hasOwnProperty.call(stroke,k))stroke[k]={key:k,before:before,after:after};else stroke[k].after=after;
+    if(after)gridData[k]=after;else delete gridData[k];drawCell(c0,r0,after)}
+  }
+  if(c0===c1&&r0===r1)break;
+  var e2=2*err;if(e2>-dy){err-=dy;c0+=sx}if(e2<dx){err+=dx;r0+=sy}
+ }
+}
+var lastPt=null,pointerId=null;
+canvas.addEventListener("pointerdown",function(e){
+ if(e.button!==undefined&&e.button!==0)return;
+ e.preventDefault();drawing=true;pointerId=e.pointerId;stroke={};lastKey="";lastPt={x:e.clientX,y:e.clientY};
+ if(canvas.setPointerCapture)canvas.setPointerCapture(e.pointerId);
+ paintAt(e.clientX,e.clientY)
+});
+canvas.addEventListener("pointermove",function(e){
+ if(!drawing||e.pointerId!==pointerId)return;
+ e.preventDefault();
+ if(lastPt)lineTo(lastPt.x,lastPt.y,e.clientX,e.clientY);
+ lastPt={x:e.clientX,y:e.clientY}
+});
+function stopDraw(e){
+ if(!drawing||(e&&e.pointerId!==pointerId))return;
+ drawing=false;pointerId=null;lastPt=null;
+ var changes=Object.keys(stroke||{}).map(function(k){return stroke[k]}).filter(function(x){return x.before!==x.after});
+ stroke=null;record(changes)
+}
+canvas.addEventListener("pointerup",stopDraw);canvas.addEventListener("pointercancel",stopDraw);
+window.addEventListener("blur",function(){stopDraw()});
+canvas.addEventListener("dragstart",function(e){e.preventDefault()});
+function resize(){
+ var r=Number(rowsInput.value),c=Number(colsInput.value);
+ if(!validSize(r)||!validSize(c)){notice("Chọn số hàng và cột trong khoảng 4–150.");return}
+ if(r===rows&&c===cols)return;
+ var hasOutside=Object.keys(gridData).some(function(k){var p=coords(k);return p[0]>=c||p[1]>=r});
+ if(hasOutside&&!confirm("Giảm kích thước sẽ xóa các ô nằm ngoài vùng mới. Tiếp tục?")){rowsInput.value=rows;colsInput.value=cols;return}
+ if(!hasOutside&&!confirm("Thay đổi kích thước lưới? Các ô màu trong vùng mới sẽ được giữ lại.")){rowsInput.value=rows;colsInput.value=cols;return}
+ Object.keys(gridData).forEach(function(k){var p=coords(k);if(p[0]>=c||p[1]>=r)delete gridData[k]});
+ rows=r;cols=c;undoStack=[];redoStack=[];refreshHistory();fullRender();persist()
+}
+function clearAll(){
+ if(!Object.keys(gridData).length)return;
+ if(!confirm("Xóa toàn bộ ô đã tô? Có thể hoàn tác sau khi xóa."))return;
+ var change=Object.keys(gridData).map(function(k){return {key:k,before:gridData[k],after:null}});
+ gridData={};fullRender();record(change)
+}
+function download(name,data,mime){
+ var a=document.createElement("a"),blob=new Blob([data],{type:mime}),url=URL.createObjectURL(blob);
+ a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);
+ setTimeout(function(){URL.revokeObjectURL(url)},1000)
+}
+function exportPng(){
+ var out=document.createElement("canvas");out.width=canvas.width;out.height=canvas.height;
+ out.getContext("2d").drawImage(canvas,0,0);
+ try{out.toBlob(function(blob){
+  if(!blob){notice("Không thể xuất PNG.");return}
+  var url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="to-pixel.png";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},1000)
+ },"image/png")}catch(e){notice("Không thể xuất PNG.")}
+}
+function exportProject(){
+ download("to-pixel-ban-ve.json",JSON.stringify({version:4,rows:rows,cols:cols,cells:gridData},null,2),"application/json");persist()
+}
+function validateProject(data){
+ if(!data||!validSize(data.rows)||!validSize(data.cols)||!data.cells||typeof data.cells!=="object"||Array.isArray(data.cells))throw Error("Định dạng bản vẽ không hợp lệ.");
+ var result=Object.create(null),keys=Object.keys(data.cells);
+ if(keys.length>22500)throw Error("Quá nhiều ô.");
+ keys.forEach(function(k){
+  if(!/^\d+-\d+$/.test(k))throw Error("Tọa độ ô không hợp lệ.");
+  var p=coords(k);if(p[0]>=data.cols||p[1]>=data.rows||!safeColor(data.cells[k]))throw Error("Dữ liệu ô màu không hợp lệ.");
+  result[k]=data.cells[k]
+ });
+ return result
+}
+function loadProject(data){
+ var cells=validateProject(data);
+ rows=data.rows;cols=data.cols;rowsInput.value=rows;colsInput.value=cols;gridData=cells;
+ undoStack=[];redoStack=[];refreshHistory();fullRender();persist();notice("Đã mở bản vẽ.")
+}
+function restore(){
+ try{
+  var saved=localStorage.getItem(PROJECT_STORAGE);
+  if(saved){loadProject(JSON.parse(saved));return}
+  var legacy=localStorage.getItem(STORAGE);
+  if(legacy){
+   var candidate={rows:100,cols:100,cells:JSON.parse(legacy)};
+   loadProject(candidate);return
+  }
+ }catch(e){notice("Không thể mở bản nháp cũ.")}
+ rowsInput.value=rows;colsInput.value=cols;fullRender()
+}
+el("btnResize").addEventListener("click",resize);
+el("presets").addEventListener("change",function(){if(!this.value)return;rowsInput.value=this.value;colsInput.value=this.value;resize();this.value=""});
+el("btnPencil").addEventListener("click",function(){setMode("pencil")});
+el("btnEraser").addEventListener("click",function(){setMode("eraser")});
+el("btnUndo").addEventListener("click",undo);el("btnRedo").addEventListener("click",redo);
+el("btnClear").addEventListener("click",clearAll);
+el("btnSave").addEventListener("click",exportPng);
+el("btnProject").addEventListener("click",exportProject);
+el("btnOpen").addEventListener("click",function(){el("fileInput").click()});
+el("fileInput").addEventListener("change",function(e){
+ var file=e.target.files[0];if(!file)return;
+ if(file.size>2000000){notice("Tệp quá lớn.");this.value="";return}
+ var reader=new FileReader();
+ reader.onload=function(){try{var parsed=JSON.parse(reader.result);validateProject(parsed);
+  if(confirm("Mở bản vẽ này và thay thế bản hiện tại?"))loadProject(parsed)
+ }catch(err){notice("Không mở được tệp: "+err.message)}};
+ reader.readAsText(file);this.value=""
+});
+colorPicker.addEventListener("input",function(){setColor(this.value)});
+window.addEventListener("keydown",function(e){
+ var tag=e.target&&e.target.tagName;
+ if(tag==="INPUT"||tag==="SELECT"||tag==="TEXTAREA"||e.altKey)return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();if(e.shiftKey)redo();else undo();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();redo();return}
+ if(e.ctrlKey||e.metaKey)return;
+ if(e.key.toLowerCase()==="b")setMode("pencil");
+ if(e.key.toLowerCase()==="e")setMode("eraser")
+});
+window.addEventListener("pagehide",function(){clearTimeout(saveTimer);persist()});
+makePalette();refreshHistory();restore()
+})();
 </script>
 </body>
 </html>
