@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090b0f">
-<title>TIVI NGUYÊN NHI — LG webOS / Mobile</title>
+<title>NGUYÊN NHI — LG webOS / Mobile</title>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js"></script>
 <style>
 :root{--accent:#ef4444;--focus:#facc15;--bg:#090b0f;--panel:rgba(12,15,21,.94);--text:#fff;--muted:#aab2c0;--safe:clamp(10px,2vw,24px)}
@@ -213,11 +213,14 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 - điều hướng remote khi báo lỗi, phát có tiếng trên mobile & iframe.
 - ================================================================ */
     const channels = [
-        { name: "HTV1", url: "https://data.tvso1.com/nguon/curlhtv.php?id=htv1", type: "curl_hls" },
-        { name: "HTV2", url: "https://data.tvso1.com/nguon/curlhtv.php?id=htv2", type: "curl_hls" },
-        { name: "HTV3", url: "https://data.tvso1.com/nguon/curlhtv.php?id=htv3", type: "curl_hls" },
-        { name: "HTV4", url: "https://data.tvso1.com/nguon/curlhtv.php?id=htv4", type: "curl_hls" },
-        { name: "HTV7", url: "https://data.tvso1.com/nguon/curlhtv.php?id=htv7", type: "curl_hls" },
+
+        // { name: "HTV1", url: "https://data.tvso1.com/nguon/curlhtv.php?id=htv1", type: "curl_hls" },
+        // { name: "HTV2", url: "https://data.tvso1.com/nguon/curlhtv.php?id=htv2", type: "curl_hls" },
+        // { name: "HTV3", url: "https://data.tvso1.com/nguon/curlhtv.php?id=htv3", type: "curl_hls" },
+        // { name: "HTV4", url: "https://data.tvso1.com/nguon/curlhtv.php?id=htv4", type: "curl_hls" },
+        // { name: "HTV7", url: "https://data.tvso1.com/nguon/curlhtv.php?id=htv7", type: "curl_hls" },
+        { name: "HTV4", url: "https://hd1.xemtv.net/kenh/htv4.php", type: "iframe" },
+        { name: "HTV7", url: "https://hd1.xemtv.net/kenh/htv7.php", type: "iframe" },
         { name: "HTV9", url: "https://hd1.xemtv.net/kenh/htv9.php", type: "iframe" },
         { name: "SCTV2", url: "https://freem3u.xyz/api/live/play.m3u8?vid=201", type: "tv" },
         { name: "SCTV4", url: "https://vtvgolive-sctvdrm.vtvdigital.vn/zbhZdlxRAlmWWLLO5g6THg/1786005011/manifest/sctv4/playlist_720p.m3u8", type: "tv" },
