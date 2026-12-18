@@ -4,26 +4,36 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090b0f">
-<title>NGUYÊN NHI — LG webOS / Mobile</title>
+<title>TIVI NGUYÊN NHI — LG webOS / Mobile</title>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js"></script>
 <style>
-:root{--accent:#ef4444;--focus:#facc15;--bg:#090b0f;--panel:rgba(12,15,21,.94);--text:#fff;--muted:#aab2c0;--safe:clamp(10px,2vw,24px)}
+:root{--accent:#ef4444;--focus:#facc15;--bg:#090b0f;--panel:rgba(12,15,21,.94);--text:#fff;--muted:#aab2c0;--safe:clamp(10px,2vw,24px);--bar-h:clamp(80px,17vw,190px)}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font-family:Segoe UI,Roboto,Arial,sans-serif;overscroll-behavior:none}button{font:inherit}
 body{min-height:100dvh}.shell{width:min(100%,1280px);margin:auto;padding:12px}.title{text-align:center;margin:4px 0 10px;font-size:clamp(20px,3vw,34px);color:var(--accent)}
 .app{position:relative;background:#000;overflow:hidden;border-radius:14px;box-shadow:0 16px 50px #000a;aspect-ratio:16/9;isolation:isolate}
 video{width:100%;height:100%;display:block;background:#000;outline:0;object-fit:contain}video:focus-visible{box-shadow:inset 0 0 0 4px var(--focus)}
 #visualizer{position:absolute;inset:0;display:none;align-items:center;justify-content:center;gap:clamp(4px,.65vw,9px);background:radial-gradient(circle at 50% 48%,#263b58 0,#101824 34%,#05070b 70%,#020203 100%);pointer-events:none;overflow:hidden}
 #visualizer:before{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);box-shadow:0 0 26px rgba(239,68,68,.3);opacity:.65}
+/* [CODE CŨ LỖI - bị inline b.style.height từ JS ghi đè trên mobile & TV]
 .bar{position:relative;width:clamp(5px,.72vw,10px);height:clamp(80px,17vw,190px);border-radius:999px;background:linear-gradient(180deg,#fff7 0,var(--accent) 22%,#ef4444 72%,#7f1d1d 100%);transform:scaleY(.10);transform-origin:center;opacity:.30;box-shadow:0 0 10px rgba(239,68,68,.12);will-change:transform,opacity}
+*/
+.bar{position:relative;width:clamp(5px,.72vw,10px);height:calc(var(--bar-h) * var(--bar-scale,1));border-radius:999px;background:linear-gradient(180deg,#fff7 0,var(--accent) 22%,#ef4444 72%,#7f1d1d 100%);transform:scaleY(.10);transform-origin:center;opacity:.30;box-shadow:0 0 10px rgba(239,68,68,.12);will-change:transform,opacity}
 #visualizer.playing .bar{animation-name:radioWave;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
+body.page-hidden #visualizer.playing .bar{animation-play-state:paused}
 @keyframes radioWave{0%{transform:scaleY(.10);opacity:.28}35%{transform:scaleY(.48);opacity:.68}70%{transform:scaleY(.22);opacity:.45}100%{transform:scaleY(1);opacity:1}}
+/* [CODE CŨ LỖI - height không có tác dụng khi JS gán inline style.height]
 body.tv-mode #visualizer .bar{height:clamp(110px,24vh,250px);box-shadow:none}
+*/
+body.tv-mode{--bar-h:clamp(110px,24vh,250px)}
+body.tv-mode #visualizer .bar{box-shadow:none}
 
 .topHud{position:absolute;left:var(--safe);right:var(--safe);top:var(--safe);display:flex;justify-content:flex-end;align-items:flex-start;pointer-events:none;z-index:4}.channelInfo{display:none!important}.status{background:#05070acc;backdrop-filter:blur(8px);border:1px solid #ffffff25;border-radius:10px;padding:8px 12px;text-shadow:0 1px 2px #000;display:none;color:#fff;font-size:14px}.status.show{display:block}.spinner{display:inline-block;width:13px;height:13px;border:2px solid #fff5;border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;margin-right:7px}@keyframes spin{to{transform:rotate(360deg)}}
 .quickActions{position:absolute;right:var(--safe);bottom:var(--safe);display:flex;gap:10px;z-index:6;transition:opacity .35s ease,transform .35s ease;will-change:opacity,transform}.iconBtn{min-width:50px;width:50px;height:50px;border-radius:999px;border:2px solid #ffffff35;background:#07090dd9;color:#fff;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px);outline:0;font-size:21px}.iconBtn:hover,.iconBtn:focus-visible{background:var(--accent);border-color:var(--focus);box-shadow:0 0 0 4px #facc1545;transform:scale(1.04)}.iconBtn:disabled{opacity:.35}
+#exitFsBtn{display:none}
+body:not(.tv-mode) .app:fullscreen #exitFsBtn,body:not(.tv-mode) .app.fullscreen #exitFsBtn{display:grid}
 .menu{position:absolute;left:0;right:0;bottom:0;z-index:5;padding:10px max(var(--safe),12px) calc(10px + env(safe-area-inset-bottom));background:linear-gradient(0deg,var(--panel) 78%,transparent);transform:translateY(105%);opacity:0;pointer-events:none;transition:transform .2s ease,opacity .2s}.app.menu-open .menu{transform:translateY(0);opacity:1;pointer-events:auto}.menuHeader{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px}.menuHeader strong{font-size:15px}.hint{font-size:12px;color:var(--muted)}
 .channelStrip{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;padding:3px 2px 5px;scrollbar-width:thin}.channelCard{flex:0 0 clamp(94px,11vw,132px);min-height:58px;padding:9px 8px;border-radius:9px;border:2px solid transparent;background:#20242c;color:#fff;text-align:center;cursor:pointer;outline:0;scroll-snap-align:center;font-weight:650}.channelCard:hover,.channelCard:focus-visible{border-color:var(--focus);background:#343a46;transform:translateY(-2px)}.channelCard.active{background:var(--accent);border-color:#fff}.tag{display:block;color:#fde047;font-size:10px;text-transform:uppercase;margin-top:4px}
-.mobileBar{display:none}.below{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px 0}.action{border:1px solid #ffffff28;background:#181c24;color:#fff;border-radius:10px;padding:11px 17px;min-height:46px;cursor:pointer;outline:0}.action:hover,.action:focus-visible{background:var(--accent);border-color:var(--focus)}.links{text-align:center;color:var(--muted);font-size:14px}.links a{color:#68b7ff;padding:8px;display:inline-block}
+.mobileBar{display:none}.below{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px 0}.action{border:1px solid #ffffff28;background:#181c24;color:#fff;border-radius:10px;padding:11px 17px;min-height:46px;cursor:pointer;outline:0}.action:hover,.action:focus-visible{background:var(--accent);border-color:var(--focus)}.action:disabled{opacity:.45;cursor:not-allowed}.links{text-align:center;color:var(--muted);font-size:14px}.links a{color:#68b7ff;padding:8px;display:inline-block}
 .app:fullscreen,.app.fullscreen{position:fixed;inset:0;z-index:40;width:100vw;height:100dvh;aspect-ratio:auto;border-radius:0}.app:fullscreen .quickActions,.app.fullscreen .quickActions{bottom:var(--safe)}
 
 /* Nút trả lại phím tắt trên PC khi người dùng vừa click vào khung iframe */
@@ -40,8 +50,12 @@ body:not(.tv-mode) .app.iframe-focused .pcFocusReturn{display:inline-flex;align-
 
 /* Giao diện chuẩn cho Điện thoại Android / iOS */
 @media (max-width:767px){
+  :root{--bar-h:72px}
   #visualizer{gap:4px}
+  /* [CODE CŨ LỖI - bị inline style.height từ JS ghi đè]
   .bar{width:5px;height:72px}
+  */
+  .bar{width:5px}
   body{padding-bottom:76px}
   .shell{padding:0}
   .title{font-size:20px;margin:8px}
@@ -128,6 +142,7 @@ body.tv-mode .iframeAudioDone{flex:none;background:#facc15;color:#141414;border:
 .switchCover{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#101724;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease}
 .switchCover.visible{opacity:1;visibility:visible;pointer-events:auto}
 .frameHold{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;filter:brightness(.45) blur(2px);transform:scale(1.015)}
+body.tv-mode .frameHold{filter:brightness(.45);transform:none}
 .switchTint{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(12,20,34,.56),rgba(0,0,0,.87));pointer-events:none}
 .switchContent{position:relative;z-index:1;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;color:#fff;padding:24px;max-width:88%;text-shadow:0 2px 8px #000}
 .switchContent strong{font-size:clamp(18px,3.2vw,36px);font-weight:700}
@@ -170,6 +185,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 </div>
 <div class="topHud"><div class="channelInfo" hidden aria-hidden="true"><span id="currentName"></span><small id="currentType"></small></div><div class="status" id="status"></div></div>
 <div class="quickActions">
+<button class="iconBtn" id="exitFsBtn" title="Thoát toàn màn hình" aria-label="Thoát toàn màn hình">✕</button>
 <button class="iconBtn" id="recallFloat" title="Kênh vừa xem" aria-label="Kênh vừa xem" disabled>↶</button>
 <button class="iconBtn" id="muteBtn" title="Tắt tiếng" aria-label="Tắt tiếng">🔊</button>
 <button class="iconBtn" id="menuBtn" title="Danh sách kênh" aria-label="Mở danh sách kênh" aria-expanded="false">☰</button>
@@ -192,10 +208,16 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 </div>
 <div class="links">
   <a href="xemphim.html">Phim</a>
+  <!-- [CODE CŨ - thiếu target="_blank" rel="noopener noreferrer" cho liên kết ngoài]
   <a href="https://motchillzi.im/phim/nang-dae-jang-geum/tap-1-sv-0">Nàng DaeJangGeum</a>
+  -->
+  <a href="https://motchillzi.im/phim/nang-dae-jang-geum/tap-1-sv-0" target="_blank" rel="noopener noreferrer">Nàng DaeJangGeum</a>
   <a href="music.html">Nhạc</a>
   <a href="docPdf.html">Đọc Pdf</a>
+  <!-- [CODE CŨ - thiếu target="_blank" rel="noopener noreferrer" cho liên kết ngoài]
   <a href="https://truyentuoitho.com/manga/cau-be-gioi-vo/tap-1/">Truyện</a>
+  -->
+  <a href="https://truyentuoitho.com/manga/cau-be-gioi-vo/tap-1/" target="_blank" rel="noopener noreferrer">Truyện</a>
 </div>
 </main>
 
@@ -208,7 +230,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 
 <script>
 /* ================================================================
-- TIVI NGUYÊN NHI - BẢN 3.2 / LG webOS BACK & PLAYBACK RECOVERY
+- NGUYÊN NHI - BẢN 3.3 / LG webOS BACK & PLAYBACK RECOVERY
 - Toàn bộ danh sách kênh được giữ nguyên và vá đủ lỗi buffering,
 - điều hướng remote khi báo lỗi, phát có tiếng trên mobile & iframe.
 - ================================================================ */
@@ -224,7 +246,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         { name: "HTV9", url: "https://hd1.xemtv.net/kenh/htv9.php", type: "iframe" },
         { name: "SCTV2", url: "https://freem3u.xyz/api/live/play.m3u8?vid=201", type: "tv" },
         { name: "SCTV4", url: "https://vtvgolive-sctvdrm.vtvdigital.vn/zbhZdlxRAlmWWLLO5g6THg/1786005011/manifest/sctv4/playlist_720p.m3u8", type: "tv" },
-        { name: "SCTV6", url: "https://hd1.xemtv.net/kenh/sctv6.php", type: "iframe" },        
+        { name: "SCTV6", url: "https://hd1.xemtv.net/kenh/sctv6.php", type: "iframe" },
         { name: "VTV5", url: "https://vips-livecdn.fptplay.net/live/media/vtv5tnb/live-hls-avc/index.m3u8", type: "tv" },
         { name: "TN", url: "https://live.fptplay53.net/epzsd1/tayninh01_hls.smil/chunklist_b1800000.m3u8", type: "tv" },
         { name: "THVL1", url: "https://hd1.xemtv.net/kenh/thvl1.php", type: "iframe" },
@@ -232,7 +254,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         { name: "THVL3", url: "https://hd1.xemtv.net/kenh/thvl3.php", type: "iframe" },
         { name: "THDN2", url: "https://freem3u.xyz/api/live/play.m3u8?vid=255", type: "tv" },
         { name: "VieGT", url: "https://freem3u.xyz/api/live/play.m3u8?vid=180", type: "tv" },
-        { name: "VieDr", url: "https://freem3u.xyz/api/live/play.m3u8?vid=177", type: "tv" },        
+        { name: "VieDr", url: "https://freem3u.xyz/api/live/play.m3u8?vid=177", type: "tv" },
         { name: "INFO", url: "https://freem3u.xyz/api/live/play.m3u8?vid=189", type: "tv" },
         { name: "K-Drama", url: "https://stream.ads.ottera.tv/playlist.m3u8?network_id=425", type: "tv" },
         { name: "VNToday", url: "https://live.fptplay53.net/fnxhd1/vntoday_vhls.smil/chunklist_b5000000.m3u8", type: "tv" },
@@ -252,6 +274,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       visualizer=$('#visualizer'), statusEl=$('#status');
     const currentName=$('#currentName'), currentType=$('#currentType');
     const playBtn=$('#playBtn'), muteBtn=$('#muteBtn'), muteActionBtn=$('#muteActionBtn');
+    const fsBtn=$('#fullscreenBtn'), mobileFsBtn=$('#mobileFs'), exitFsBtn=$('#exitFsBtn');
     const cover=$('#switchCover'), hold=$('#frameHold'), coverTitle=$('#switchTitle');
     const coverDetail=$('#switchDetail');
     const coverActions=$('#switchActions');
@@ -270,6 +293,8 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       stalledRetryMs:6500,
       bufferCoverDelayMs:1800,
       maxStallRecoveries:3,
+      stableResetMs:15000,
+      zapDebounceMs:220,
       webOSBufferSeconds:18
     });
 
@@ -288,9 +313,10 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     let currentIndex=readInitialChannel(), previousIndex=null;
     let loadToken=0, activeLoad=null, hls=null, playbackMode='none';
     let statusTimer=null, controlsTimer=null, stallTimer=null, startTimer=null;
-    let bufferingCoverTimer=null, playbackProbeTimer=null;
+    let bufferingCoverTimer=null, playbackProbeTimer=null, zapTimer=null;
     let iframeRevealTimer=null, fetchAbort=null, lastBackAt=0, lastMoveAt=0;
     let autoMutedByPolicy=false, wakeLock=null, iframeAudioOpen=false;
+    let iframeNavigated=false, userPaused=false, zapOriginIndex=null;
     let playbackState='idle';
     let videoProgressTime=0, videoProgressAt=0;
 
@@ -391,6 +417,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       clearPlayerTimers();
       showCover('Không thể phát '+channels[currentIndex].name,message,true);
       setStatus('',false);
+      updatePlayBtnUI();
       if(isWebOS){
         try{$('#switchRetry').focus({preventScroll:true})}catch(_){}
       }
@@ -442,7 +469,8 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         clearTimeout(controlsTimer);app.classList.remove('controls-idle');
         if(focusFirst){const first=tvApps.querySelector('[data-tvapp]');if(first)first.focus({preventScroll:true})}
       }else{
-        video.focus({preventScroll:true});scheduleQuickControlsHide();
+        try{video.focus({preventScroll:true})}catch(_){}
+        scheduleQuickControlsHide();
       }
       lockTvViewport();
     }
@@ -474,12 +502,26 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       });
       $('#switchBack').disabled=!enabled;
     }
+    function updatePlayBtnUI(){
+      if(isIframeActive()){
+        playBtn.textContent='↻ Tải lại kênh';
+        playBtn.title='Tải lại khung phát nhúng';
+        return;
+      }
+      if(playbackState==='error'){
+        playBtn.textContent='↻ Thử lại';
+        playBtn.title='Thử phát lại kênh hiện tại';
+        return;
+      }
+      playBtn.textContent=video.paused?'▶ Phát tiếp':'⏸ Tạm dừng';
+      playBtn.title=video.paused?'Tiếp tục phát':'Tạm dừng phát';
+    }
     function updateUI(){
       const ch=channels[currentIndex];
       currentName.textContent=ch.name;
       currentType.textContent=ch.type==='radio'?'Phát thanh trực tuyến':ch.type==='iframe'?'Truyền hình (nguồn nhúng)':'Truyền hình trực tiếp';
       visualizer.style.display=ch.type==='radio'?'flex':'none';
-      visualizer.classList.toggle('playing',ch.type==='radio'&&playbackState==='playing');
+      visualizer.classList.toggle('playing',ch.type==='radio'&&playbackState==='playing'&&!video.paused);
       [...playlist.children].forEach((el,i)=>{
         el.classList.toggle('active',i===currentIndex);
         el.setAttribute('aria-selected',String(i===currentIndex));
@@ -509,7 +551,13 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       autoMutedByPolicy=false;
       updateMuteUI();
       setStatus(video.muted?'Đã tắt tiếng':'Đã bật tiếng',false,1200);
+      /* [CODE CŨ LỖI - thiếu tham số phase khi gọi tryPlay và chưa xét trạng thái lỗi]
       if(!video.muted&&video.paused&&playbackState!=='loading')tryPlay(activeLoad);
+      */
+      if(!video.muted&&video.paused&&playbackState!=='loading'){
+        if(playbackState==='error')requestChannel(currentIndex,{remember:false,force:true});
+        else if(activeLoad){userPaused=false;tryPlay(activeLoad,activeLoad.phase);}
+      }
     }
 
     /* ---------------- cache & truy xuất luồng ---------------- */
@@ -573,6 +621,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     }
     function stopCurrentPlayer(){
       clearPlayerTimers();
+      /* [CODE CŨ LỖI - playbackMode='none' đặt sau video.load() dễ gây kích hoạt nhầm sự kiện error]
       if(hls){try{hls.destroy()}catch(e){console.debug(e)}hls=null}
       video.onloadedmetadata=null;
       try{video.pause()}catch(_){}
@@ -583,9 +632,24 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       iframeEl.src='about:blank';
       video.style.display='block';
       playbackMode='none';
+      */
+      playbackMode='none';
+      iframeNavigated=false;
+      if(hls){try{hls.destroy()}catch(e){console.debug(e)}hls=null}
+      video.onloadedmetadata=null;
+      try{video.pause()}catch(_){}
+      video.removeAttribute('src');
+      try{video.load()}catch(_){}
+      iframeEl.onload=null;iframeEl.onerror=null;
+      iframeEl.style.display='none';iframeEl.style.pointerEvents='';
+      if(iframeEl.getAttribute('src')&&iframeEl.getAttribute('src')!=='about:blank'){
+        iframeEl.src='about:blank';
+      }
+      video.style.display='block';
       videoProgressTime=0;videoProgressAt=0;
       closeIframeAudio();
       updateMuteUI();
+      updatePlayBtnUI();
     }
     function abortPendingFetch(){
       if(fetchAbort){try{fetchAbort.abort()}catch(_){}fetchAbort=null}
@@ -616,9 +680,13 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       clearTimeout(startTimer);clearTimeout(stallTimer);
       clearTimeout(bufferingCoverTimer);clearTimeout(playbackProbeTimer);
       if(!ctx.startedOnce){ctx.stallRecoveries=0;ctx.startedOnce=true;}
+      ctx.stableSince=Date.now();
       hideCover();setStatus('',false);saveLastChannel();
       visualizer.classList.toggle('playing',ctx.channel.type==='radio'&&!video.paused);
+      /* [CODE CŨ LỖI - luôn gán '⏸ Tạm dừng' kể cả khi đang phát iframe]
       playBtn.textContent='⏸ Tạm dừng';
+      */
+      updatePlayBtnUI();
       if(iframe)console.info('[TV] iframe tải xong:',ctx.channel.name);
     }
     function hasVisibleVideoFrame(ctx){
@@ -682,6 +750,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       ctx.hlsTried=true;ctx.playUrl=url;
       const phase=phaseBegin(ctx,'hls');if(phase<0)return;
       playbackState='loading';
+      /* [CODE CŨ - thiếu tinh chỉnh timeout/retry, capLevelOnFPSDrop và bảo vệ file:// worker]
       const player=new H({
         lowLatencyMode:false,
         backBufferLength:isWebOS?8:15,
@@ -695,6 +764,27 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         capLevelToPlayerSize:true,
         enableWorker:true
       });
+      */
+      const player=new H({
+        lowLatencyMode:false,
+        backBufferLength:isWebOS?8:15,
+        maxBufferLength:isWebOS?CONFIG.webOSBufferSeconds:30,
+        maxMaxBufferLength:isWebOS?28:60,
+        maxBufferSize:isWebOS?26*1024*1024:60*1024*1024,
+        liveSyncDurationCount:3,
+        liveMaxLatencyDurationCount:10,
+        maxBufferHole:0.5,
+        nudgeOffset:0.2,
+        nudgeMaxRetry:6,
+        manifestLoadingTimeOut:10000,
+        manifestLoadingMaxRetry:2,
+        levelLoadingTimeOut:10000,
+        fragLoadingTimeOut:12000,
+        fragLoadingMaxRetry:3,
+        capLevelToPlayerSize:true,
+        capLevelOnFPSDrop:true,
+        enableWorker:location.protocol!=='file:'
+      });
       hls=player;
       player.on(H.Events.MANIFEST_PARSED,()=>{
         if(isCurrent(ctx,phase)&&hls===player)tryPlay(ctx,phase);
@@ -703,17 +793,19 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         if(!isCurrent(ctx,phase)||hls!==player)return;
         if(!data||!data.fatal){
           if(data&&data.details===H.ErrorDetails.BUFFER_STALLED_ERROR){
+            ctx.stableSince=0;
             setStatus('Đang đồng bộ lại luồng…',true,2500);
           }
           return;
         }
+        ctx.stableSince=0;
         if(data.type===H.ErrorTypes.NETWORK_ERROR&&ctx.networkRetries<2){
           ctx.networkRetries++;
           const delay=ctx.networkRetries===1?700:1600;
           console.warn('[TV] Khôi phục lỗi mạng HLS',ctx.networkRetries);
           setTimeout(()=>{
             if(isCurrent(ctx,phase)&&hls===player){
-              try{player.startLoad()}catch(e){handleStreamFailure(ctx,phase,'Không thể tải dữ liệu')}
+              try{player.startLoad(-1)}catch(e){handleStreamFailure(ctx,phase,'Không thể tải dữ liệu')}
             }
           },delay);
           return;
@@ -756,6 +848,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       video.style.display='none';
       iframeEl.style.display='block';
       iframeEl.style.pointerEvents='';
+      /* [CODE CŨ LỖI - không chặn sự kiện onload giả từ about:blank khi chuyển giữa hai kênh iframe]
       iframeEl.onload=()=>{
         if(!isCurrent(ctx,phase))return;
         clearTimeout(startTimer);
@@ -764,7 +857,19 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       };
       iframeEl.onerror=()=>{if(isCurrent(ctx,phase))showFatal('Không tải được trang phát nhúng. Hãy thử lại hoặc chọn kênh khác.')};
       iframeEl.src=url;
+      */
+      iframeNavigated=false;
+      iframeEl.onload=()=>{
+        if(!iframeNavigated||!isCurrent(ctx,phase)||iframeEl.getAttribute('src')==='about:blank')return;
+        clearTimeout(startTimer);
+        clearTimeout(iframeRevealTimer);
+        iframeRevealTimer=setTimeout(()=>markPlaying(ctx,phase,true),CONFIG.iframeRevealDelayMs);
+      };
+      iframeEl.onerror=()=>{if(iframeNavigated&&isCurrent(ctx,phase))showFatal('Không tải được trang phát nhúng. Hãy thử lại hoặc chọn kênh khác.')};
+      iframeEl.src=url;
+      iframeNavigated=true;
       updateMuteUI();
+      updatePlayBtnUI();
       armStartTimeout(ctx,phase,CONFIG.iframeStartTimeoutMs,'Không nhận được phản hồi từ nguồn nhúng');
       if(isWebOS)try{video.focus({preventScroll:true})}catch(_){}
     }
@@ -800,25 +905,27 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       showFatal(reason+'. Nhấn “Thử lại” hoặc “Kênh trước”.');
     }
     function requestChannel(index,options={}){
+      clearTimeout(zapTimer);zapTimer=null;zapOriginIndex=null;
       index=(index+channels.length)%channels.length;
-      const {remember=true,isInitial=false,force=false}=options;
+      const {remember=true,isInitial=false,force=false,skipCapture=false}=options;
       if(!force&&!isInitial&&index===currentIndex&&playbackState!=='error')return;
-      captureFrame();
+      if(!skipCapture)captureFrame();
       loadToken++;
       abortPendingFetch();
       stopCurrentPlayer();
       if(remember&&index!==currentIndex)previousIndex=currentIndex;
       currentIndex=index;
+      userPaused=false;
       if(autoMutedByPolicy&&!isInitial){video.muted=false;autoMutedByPolicy=false}
       playbackState='loading';
-      updateRecall();updateUI();updateMuteUI();
+      updateRecall();updateUI();updateMuteUI();updatePlayBtnUI();
       showCover('Đang mở '+channels[index].name,'Kết nối nguồn phát…');
       setStatus('',false);
       const ctx={
         token:loadToken,channel:channels[index],phase:0,
         hlsTried:false,nativeTried:false,iframeTried:false,
         usedCache:false,cacheRefreshTried:false,networkRetries:0,mediaRetries:0,
-        stallRecoveries:0,playUrl:''
+        stallRecoveries:0,stableSince:0,playUrl:''
       };
       activeLoad=ctx;
       if(ctx.channel.type==='iframe')startIframe(ctx,ctx.channel.url);
@@ -826,7 +933,30 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       else startVideo(ctx,ctx.channel.url);
     }
     function selectChannel(index){setMenu(false);requestChannel(index)}
+    /* [CODE CŨ - bấm chuyển kênh liên tiếp tải dồn nhiều luồng và ghi đè previousIndex giữa chừng]
     function changeChannel(step){selectChannel(currentIndex+step)}
+    */
+    function changeChannel(step){
+      setMenu(false);
+      const nextIndex=(currentIndex+step+channels.length)%channels.length;
+      if(zapOriginIndex===null)zapOriginIndex=currentIndex;
+      if(!zapTimer)captureFrame();
+      clearTimeout(zapTimer);
+      loadToken++;
+      abortPendingFetch();
+      stopCurrentPlayer();
+      currentIndex=nextIndex;
+      playbackState='loading';
+      updateUI();updateMuteUI();updatePlayBtnUI();
+      showCover('Đang mở '+channels[nextIndex].name,'Chuẩn bị kết nối nguồn phát…');
+      setStatus('',false);
+      zapTimer=setTimeout(()=>{
+        const origin=zapOriginIndex;
+        zapTimer=null;zapOriginIndex=null;
+        if(origin!==null&&origin!==currentIndex)previousIndex=origin;
+        requestChannel(currentIndex,{remember:false,force:true,skipCapture:true});
+      },CONFIG.zapDebounceMs);
+    }
     function recall(){
       if(previousIndex===null){setStatus('Chưa có kênh trước',false,1800);return}
       const target=previousIndex;
@@ -843,13 +973,21 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       if(activeLoad&&playbackMode!=='iframe')confirmVideoPlayback(activeLoad,activeLoad.phase);
     });
     video.addEventListener('play',()=>{
+      userPaused=false;
+      /* [CODE CŨ]
       playBtn.textContent='⏸ Tạm dừng';
+      */
+      updatePlayBtnUI();
       if(channels[currentIndex].type==='radio')visualizer.classList.add('playing');
     });
     video.addEventListener('pause',()=>{
+      /* [CODE CŨ]
       playBtn.textContent='▶ Phát tiếp';
+      */
+      updatePlayBtnUI();
       visualizer.classList.remove('playing');
     });
+    /* [CODE CŨ LỖI - gắn trực tiếp onBuffering làm hủy luồng trong lúc đang tải ban đầu & lỗi khôi phục native/HLS]
     video.addEventListener('waiting',onBuffering);
     video.addEventListener('stalled',onBuffering);
     function onBuffering(){
@@ -883,12 +1021,68 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         onBuffering();
       },CONFIG.stalledRetryMs);
     }
+    */
+    video.addEventListener('waiting',()=>onBuffering(false));
+    video.addEventListener('stalled',()=>onBuffering(false));
+    function onBuffering(fromRecovery=false){
+      if(!activeLoad||playbackMode==='iframe'||playbackState!=='playing'||userPaused)return;
+      if(fromRecovery!==true&&video.paused)return;
+      const ctx=activeLoad,phase=ctx.phase;
+      ctx.stableSince=0;
+      clearTimeout(stallTimer);clearTimeout(bufferingCoverTimer);
+      bufferingCoverTimer=setTimeout(()=>{
+        if(isCurrent(ctx,phase)&&!userPaused&&!video.paused&&video.readyState<3){
+          captureFrame();
+          showCover('Đang khôi phục '+ctx.channel.name,'Đang kết nối lại tín hiệu…');
+        }
+      },CONFIG.bufferCoverDelayMs);
+      stallTimer=setTimeout(()=>{
+        if(!isCurrent(ctx,phase)||playbackState!=='playing'||userPaused)return;
+        if(fromRecovery!==true&&video.paused)return;
+        if(video.readyState>=3&&Date.now()-videoProgressAt<3500){
+          hideCover();return;
+        }
+        ctx.stallRecoveries=(ctx.stallRecoveries||0)+1;
+        console.warn('[TV] Phát gián đoạn, lần khôi phục',ctx.stallRecoveries);
+        if(ctx.stallRecoveries>CONFIG.maxStallRecoveries){
+          handleStreamFailure(ctx,phase,'Luồng phát bị đứng quá lâu');return;
+        }
+        if(hls&&playbackMode==='hls'){
+          try{
+            if(ctx.stallRecoveries>=2&&typeof hls.recoverMediaError==='function'){
+              hls.recoverMediaError();
+            }
+            if(Number.isFinite(hls.liveSyncPosition)&&Math.abs(hls.liveSyncPosition-video.currentTime)>4){
+              video.currentTime=hls.liveSyncPosition;
+            }
+            hls.stopLoad();
+            hls.startLoad(-1);
+          }catch(_){}
+        }else if(playbackMode==='native'){
+          try{
+            if(ctx.playUrl){
+              video.onloadedmetadata=()=>{if(isCurrent(ctx,phase)&&!userPaused)tryPlay(ctx,phase)};
+              video.src=ctx.playUrl;
+            }
+            video.load();
+          }catch(_){}
+        }
+        tryPlay(ctx,phase);
+        onBuffering(true);
+      },CONFIG.stalledRetryMs);
+    }
     video.addEventListener('timeupdate',()=>{
       if(!activeLoad||playbackMode==='iframe')return;
       if(video.currentTime!==videoProgressTime){
         videoProgressTime=video.currentTime;
         videoProgressAt=Date.now();
         activeLoad.stallRecoveries=0;
+        if(!activeLoad.stableSince){
+          activeLoad.stableSince=videoProgressAt;
+        }else if(videoProgressAt-activeLoad.stableSince>=CONFIG.stableResetMs){
+          activeLoad.networkRetries=0;
+          activeLoad.mediaRetries=0;
+        }
         clearTimeout(stallTimer);clearTimeout(bufferingCoverTimer);
         if(playbackState==='playing'&&cover.classList.contains('visible'))hideCover();
       }
@@ -903,16 +1097,30 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       handleStreamFailure(activeLoad,activeLoad.phase,'Lỗi bộ giải mã hoặc nguồn phát');
     });
     video.addEventListener('volumechange',updateMuteUI);
+    function pauseByUser(){
+      userPaused=true;
+      clearTimeout(stallTimer);clearTimeout(bufferingCoverTimer);
+      try{video.pause()}catch(_){}
+      updatePlayBtnUI();
+    }
     video.addEventListener('click',()=>{
       if(autoMutedByPolicy&&video.muted){toggleMute();return}
-      if(video.paused)tryPlay(activeLoad,activeLoad&&activeLoad.phase);
-      else video.pause();
+      if(video.paused)resumePlayback();
+      else pauseByUser();
     });
     function resumePlayback(){
-      if(playbackState==='error'){requestChannel(currentIndex,{remember:false,force:true});return}
+      userPaused=false;
+      if(isIframeActive()||playbackState==='error'){requestChannel(currentIndex,{remember:false,force:true});return}
       tryPlay(activeLoad,activeLoad&&activeLoad.phase);
     }
+    /* [CODE CŨ LỖI - nút playBtn không xử lý kênh iframe và không đánh dấu userPaused]
     playBtn.onclick=()=>video.paused?resumePlayback():video.pause();
+    */
+    playBtn.onclick=()=>{
+      if(isIframeActive()){requestChannel(currentIndex,{remember:false,force:true});return}
+      if(video.paused||playbackState==='error')resumePlayback();
+      else pauseByUser();
+    };
 
     /* ---------------- menu, quick buttons, mobile ---------------- */
     channels.forEach((ch,i)=>{
@@ -946,6 +1154,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     $('#mobilePrev').onclick=()=>changeChannel(-1);
     $('#mobileNext').onclick=()=>changeChannel(1);
 
+    /* [CODE CŨ LỖI - bị kẹt CSS fullscreen trên iOS/Safari, thiếu webkitfullscreenchange & không đổi nhãn nút]
     async function toggleFullscreen(){
       if(isWebOS){
         lockTvViewport();setMenu(false);return;
@@ -968,6 +1177,48 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     $('#mobileFs').onclick=toggleFullscreen;
     video.addEventListener('dblclick',toggleFullscreen);
     document.addEventListener('fullscreenchange',()=>app.classList.toggle('fullscreen',!!document.fullscreenElement));
+    */
+    function isFullscreenActive(){
+      return !!(document.fullscreenElement||document.webkitFullscreenElement||app.classList.contains('fullscreen'));
+    }
+    function updateFullscreenUI(){
+      const active=isFullscreenActive();
+      if(fsBtn)fsBtn.textContent=active?'✕ Thu nhỏ':'⛶ Toàn màn hình';
+      if(mobileFsBtn)mobileFsBtn.textContent=active?'✕ Thu nhỏ':'⛶ Phóng to';
+    }
+    async function toggleFullscreen(){
+      if(isWebOS){
+        lockTvViewport();setMenu(false);return;
+      }
+      setMenu(false);
+      if(!isFullscreenActive()){
+        const enter=app.requestFullscreen||app.webkitRequestFullscreen;
+        if(enter){
+          try{await enter.call(app);app.classList.add('fullscreen')}catch(e){app.classList.add('fullscreen');console.warn(e)}
+        }else{
+          app.classList.add('fullscreen');
+        }
+      }else{
+        const hasNativeFs=!!(document.fullscreenElement||document.webkitFullscreenElement);
+        const exit=document.exitFullscreen||document.webkitExitFullscreen;
+        if(hasNativeFs&&exit){
+          try{await exit.call(document)}catch(e){console.warn(e)}
+        }
+        app.classList.remove('fullscreen');
+      }
+      updateFullscreenUI();
+    }
+    function onFullscreenChange(){
+      const nativeFs=!!(document.fullscreenElement||document.webkitFullscreenElement);
+      app.classList.toggle('fullscreen',nativeFs);
+      updateFullscreenUI();
+    }
+    fsBtn.onclick=toggleFullscreen;
+    mobileFsBtn.onclick=toggleFullscreen;
+    exitFsBtn.onclick=toggleFullscreen;
+    video.addEventListener('dblclick',toggleFullscreen);
+    document.addEventListener('fullscreenchange',onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange',onFullscreenChange);
 
     /* ---------------- LG Magic Remote: Back chính xác một lần ---------------- */
     function isBackKey(e){
@@ -1002,12 +1253,32 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     document.addEventListener('keydown',e=>{
       if(isWebOS&&isBackKey(e))return;
       const key=e.key, code=e.keyCode||e.which||0;
+      if(iframeAudioOpen){
+        if(key==='Escape'){e.preventDefault();closeIframeAudio();scheduleQuickControlsHide();}
+        return;
+      }
       const inMenu=app.classList.contains('menu-open');
       const appsOpen=app.classList.contains('apps-open');
       if(!isWebOS&&(key==='Escape'||key==='Backspace')){
         if(inMenu){e.preventDefault();setMenu(false)}
-        else if(document.fullscreenElement||app.classList.contains('fullscreen')){e.preventDefault();toggleFullscreen()}
+        else if(isFullscreenActive()){e.preventDefault();toggleFullscreen()}
         return;
+      }
+      // Hỗ trợ phím Media trên LG Magic Remote (Play=415, Pause=19, PlayPause=179)
+      if(code===415||key==='MediaPlay'){e.preventDefault();resumePlayback();return}
+      if(code===19||key==='MediaPause'){e.preventDefault();if(!isIframeActive())pauseByUser();return}
+      if(code===179||key==='MediaPlayPause'){
+        e.preventDefault();
+        if(!isIframeActive()){if(video.paused)resumePlayback();else pauseByUser();}
+        return;
+      }
+      if(inMenu&&!(document.activeElement&&document.activeElement.classList&&document.activeElement.classList.contains('channelCard'))){
+        if(key==='ArrowLeft'||key==='ArrowRight'||key==='ArrowUp'||key==='ArrowDown'){
+          e.preventDefault();
+          const card=playlist.children[currentIndex];
+          if(card){try{card.focus({preventScroll:true})}catch(_){card.focus()};centerActiveCard(card);}
+          return;
+        }
       }
       if(isWebOS&&appsOpen){
         if(key==='ArrowLeft'){e.preventDefault();moveTvApp(-1);return}
@@ -1023,25 +1294,33 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       if(inSwitchActions){
         const btns=[...document.querySelectorAll('.switchActions button:not(:disabled)')];
         const idx=btns.indexOf(document.activeElement);
-        if(key==='ArrowLeft'&&idx>0){e.preventDefault();btns[idx-1].focus();return}
-        if(key==='ArrowRight'&&idx<btns.length-1){e.preventDefault();btns[idx+1].focus();return}
+        if(key==='ArrowLeft'&&idx>0){e.preventDefault();btns[idx-1].focus({preventScroll:true});return}
+        if(key==='ArrowRight'&&idx<btns.length-1){e.preventDefault();btns[idx+1].focus({preventScroll:true});return}
       }
       const inQuickActions=!!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.quickActions'));
       if(inQuickActions){
         const buttons=[...document.querySelectorAll('.quickActions .iconBtn:not(:disabled)')].filter(b=>b.offsetParent!==null);
         const n=buttons.indexOf(document.activeElement);
-        if(key==='ArrowLeft'&&n>0){e.preventDefault();buttons[n-1].focus();return}
-        if(key==='ArrowRight'&&n<buttons.length-1){e.preventDefault();buttons[n+1].focus();return}
-        if(key==='ArrowDown'){e.preventDefault();video.focus();return}
+        if(key==='ArrowLeft'&&n>0){e.preventDefault();buttons[n-1].focus({preventScroll:true});return}
+        if(key==='ArrowRight'&&n<buttons.length-1){e.preventDefault();buttons[n+1].focus({preventScroll:true});return}
+        if(key==='ArrowDown'){e.preventDefault();try{video.focus({preventScroll:true})}catch(_){};return}
       }
       if(isWebOS&&!inMenu&&!appsOpen&&!inSwitchActions){
         if(key==='ArrowDown'){e.preventDefault();setApps(true,true);return}
-        if(key==='ArrowUp'&&!inQuickActions){e.preventDefault();showQuickControls();muteBtn.focus();return}
+        if(key==='ArrowUp'&&!inQuickActions){e.preventDefault();showQuickControls();try{muteBtn.focus({preventScroll:true})}catch(_){};return}
       }
+      /* [CODE CŨ LỖI - thiếu keyCode 427 (CH+) và 428 (CH-) của remote LG webOS]
       if(!inMenu&&!appsOpen&&!inQuickActions&&!inSwitchActions&&(key==='ArrowLeft'||key==='ChannelDown'||key==='PageDown'||code===34)){
         e.preventDefault();changeChannel(-1);return;
       }
       if(!inMenu&&!appsOpen&&!inQuickActions&&!inSwitchActions&&(key==='ArrowRight'||key==='ChannelUp'||key==='PageUp'||code===33)){
+        e.preventDefault();changeChannel(1);return;
+      }
+      */
+      if(!inMenu&&!appsOpen&&!inQuickActions&&!inSwitchActions&&(key==='ArrowLeft'||key==='ChannelDown'||key==='PageDown'||code===34||code===428)){
+        e.preventDefault();changeChannel(-1);return;
+      }
+      if(!inMenu&&!appsOpen&&!inQuickActions&&!inSwitchActions&&(key==='ArrowRight'||key==='ChannelUp'||key==='PageUp'||code===33||code===427)){
         e.preventDefault();changeChannel(1);return;
       }
       if(!inMenu&&!appsOpen&&!inSwitchActions&&(key==='Enter'||key===' ')){
@@ -1073,13 +1352,31 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       });
     }
 
+    /* ---------------- tự khôi phục khi mất/có lại kết nối mạng ---------------- */
+    window.addEventListener('offline',()=>{
+      setStatus('Mất kết nối mạng…',true);
+    });
+    window.addEventListener('online',()=>{
+      setStatus('Đã có mạng trở lại',false,2000);
+      if(playbackState==='error'||(playbackState==='playing'&&!isIframeActive()&&!userPaused&&video.readyState<3)){
+        requestChannel(currentIndex,{remember:false,force:true});
+      }
+    });
+
     /* ---------------- giữ màn hình sáng, khởi động ---------------- */
     async function requestWakeLock(){
       if('wakeLock' in navigator&&!document.hidden){
-        try{wakeLock=await navigator.wakeLock.request('screen')}catch(_){}
+        if(wakeLock&&!wakeLock.released)return;
+        try{
+          wakeLock=await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release',()=>{wakeLock=null});
+        }catch(_){}
       }
     }
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestWakeLock()});
+    document.addEventListener('visibilitychange',()=>{
+      document.body.classList.toggle('page-hidden',document.hidden);
+      if(!document.hidden)requestWakeLock();
+    });
     requestWakeLock();
     const barCount=isWebOS?16:28;
     const mid=(barCount-1)/2;
@@ -1088,18 +1385,21 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       const center=1-Math.abs(i-mid)/mid;
       b.style.animationDuration=(.48+Math.random()*.72).toFixed(2)+'s';
       b.style.animationDelay=(-Math.random()*1.4).toFixed(2)+'s';
+      /* [CODE CŨ LỖI - gán px cố định làm đè vỡ kích thước sóng âm trên Mobile & TV]
       b.style.height=(70+(.55+center*.65+Math.random()*.28)*72).toFixed(0)+'px';
+      */
+      b.style.setProperty('--bar-scale',(.52+center*.42+Math.random()*.22).toFixed(2));
       visualizer.appendChild(b);
     }
     video.muted=false;
-    updateRecall();updateUI();updateMuteUI();
+    updateRecall();updateUI();updateMuteUI();updatePlayBtnUI();updateFullscreenUI();
     requestChannel(currentIndex,{remember:false,isInitial:true});
     setTimeout(()=>{
       lockTvViewport();
       try{video.focus({preventScroll:true})}catch(_){}
     },300);
     scheduleQuickControlsHide();
-    console.info('[TV] webOS optimized v3.2 ready, device:',isWebOS?'webOS':'Browser');
+    console.info('[TV] webOS optimized v3.3 ready, device:',isWebOS?'webOS':'Browser');
 </script>
 </body>
 </html>
