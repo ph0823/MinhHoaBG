@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090b0f">
-<title>TIVI NGUYÊN NHI — LG webOS / Mobile V3.6</title>
+<title>TIVI NGUYÊN NHI — LG webOS / Mobile V3.6.1</title>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js"></script>
 <style>
 :root{--accent:#ef4444;--focus:#facc15;--bg:#090b0f;--panel:rgba(12,15,21,.94);--text:#fff;--muted:#aab2c0;--safe:clamp(10px,2vw,24px);--bar-h:clamp(80px,17vw,190px)}
@@ -364,11 +364,11 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         return false; // Trang nguồn nhúng cross-origin đã nạp thành công
       }
     }
-    function closeIframeAudio(){
+    function closeIframeAudio(restoreFocus=true){
       iframeAudioOpen=false;
       app.classList.remove('iframe-audio-access','iframe-focused');
       iframeEl.style.pointerEvents='';
-      if(isWebOS)try{video.focus({preventScroll:true})}catch(_){}
+      if(isWebOS&&restoreFocus)try{video.focus({preventScroll:true})}catch(_){}
     }
     function openIframeAudio(){
       if(!isIframeActive())return;
@@ -673,9 +673,12 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       iframeSwitchSeq++;
       if(hls){try{hls.destroy()}catch(e){console.debug(e)}hls=null}
       video.onloadedmetadata=null;
-      try{video.pause()}catch(_){}
-      video.removeAttribute('src');
-      try{video.load()}catch(_){}
+      // Tránh reset giải mã và audio focus trên webOS khi iframe -> iframe.
+      if(!preserveIframe){
+        try{video.pause()}catch(_){}
+        video.removeAttribute('src');
+        try{video.load()}catch(_){}
+      }
       iframeEl.onload=null;iframeEl.onerror=null;
       iframeEl.style.pointerEvents='';
       if(!preserveIframe){
@@ -686,7 +689,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       }
       video.style.display=preserveIframe?'none':'block';
       videoProgressTime=0;videoProgressAt=0;
-      closeIframeAudio();
+      closeIframeAudio(false);
       updateMuteUI();updatePlayBtnUI();
     }
     function abortPendingFetch(){
@@ -1577,7 +1580,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       try{video.focus({preventScroll:true})}catch(_){}
     },300);
     scheduleQuickControlsHide();
-    console.info('[TV] webOS optimized v3.6 ready, device:',isWebOS?'webOS':'Browser');
+    console.info('[TV] webOS optimized v3.6.1 ready, device:',isWebOS?'webOS':'Browser');
 </script>
 </body>
 </html>
