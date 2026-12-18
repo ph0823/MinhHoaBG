@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090b0f">
-<title>TIVI NGUYÊN NHI — LG webOS / Mobile V3.6.1</title>
+<title>TIVI NGUYÊN NHI — LG webOS / Mobile V3.6.2</title>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js"></script>
 <style>
 :root{--accent:#ef4444;--focus:#facc15;--bg:#090b0f;--panel:rgba(12,15,21,.94);--text:#fff;--muted:#aab2c0;--safe:clamp(10px,2vw,24px);--bar-h:clamp(80px,17vw,190px)}
@@ -107,7 +107,7 @@ body.tv-mode .status,body.tv-mode .iconBtn{backdrop-filter:none!important;backgr
 body.tv-mode #tvIframe{pointer-events:none}
 body.tv-mode .quickActions{right:28px;bottom:26px;gap:14px;opacity:.78}
 body.tv-mode .app.controls-idle:not(.menu-open) .quickActions{opacity:0;transform:translateY(10px);pointer-events:none}
-body.tv-mode .app.menu-open .quickActions,body.tv-mode .quickActions:focus-within{opacity:1;transform:none;pointer-events:auto}
+body.tv-mode .app.menu-open .quickActions{opacity:1;transform:none;pointer-events:auto}
 body.tv-mode .iconBtn{width:64px;height:64px;min-width:64px;font-size:28px;border-width:3px}
 body.tv-mode .menu{padding:18px 28px 24px;background:linear-gradient(0deg,rgba(12,15,21,.97) 82%,transparent);position:absolute;left:0;right:0;bottom:0;max-height:42%;overflow:hidden;contain:layout paint}
 body.tv-mode .channelStrip{overscroll-behavior:contain;scroll-behavior:auto;gap:12px;padding:8px 4px 10px;max-height:104px}
@@ -299,7 +299,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     if(isWebOS)document.body.classList.add('tv-mode');
 
     const CONFIG=Object.freeze({
-      controlsIdleMs:5000,
+      controlsIdleMs:6000,
       streamCacheTtlMs:120000,
       curlTimeoutMs:5000,
       videoStartTimeoutMs:18000,
@@ -533,7 +533,15 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       if(!isWebOS)return;
       clearTimeout(controlsTimer);
       if(app.classList.contains('menu-open')||app.classList.contains('apps-open')||iframeAudioOpen)return;
-      controlsTimer=setTimeout(()=>app.classList.add('controls-idle'),CONFIG.controlsIdleMs);
+      controlsTimer=setTimeout(()=>{
+        if(app.classList.contains('menu-open')||app.classList.contains('apps-open')||iframeAudioOpen)return;
+        // Focus-within trước đây làm các nút loa/menu luôn hiện khi Magic Remote dừng thao tác.
+        const focused=document.activeElement;
+        if(focused&&focused.closest&&focused.closest('.quickActions')){
+          try{focused.blur()}catch(_){}
+        }
+        app.classList.add('controls-idle');
+      },CONFIG.controlsIdleMs);
     }
     function updateRecall(){
       const enabled=previousIndex!==null;
@@ -1580,7 +1588,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       try{video.focus({preventScroll:true})}catch(_){}
     },300);
     scheduleQuickControlsHide();
-    console.info('[TV] webOS optimized v3.6.1 ready, device:',isWebOS?'webOS':'Browser');
+    console.info('[TV] webOS optimized v3.6.2 ready, device:',isWebOS?'webOS':'Browser');
 </script>
 </body>
 </html>
