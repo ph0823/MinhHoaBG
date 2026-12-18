@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090b0f">
-<title>TIVI NGUYÊN NHI — LG webOS / Mobile</title>
+<title>NGUYÊN NHI — LG webOS / Mobile</title>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js"></script>
 <style>
 :root{--accent:#ef4444;--focus:#facc15;--bg:#090b0f;--panel:rgba(12,15,21,.94);--text:#fff;--muted:#aab2c0;--safe:clamp(10px,2vw,24px);--bar-h:clamp(80px,17vw,190px)}
@@ -245,9 +245,9 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 
 <script>
 /* ================================================================
-- NGUYÊN NHI - BẢN 3.4 / LG webOS BACK & PLAYBACK RECOVERY
-- Toàn bộ danh sách kênh được giữ nguyên; vá lỗi user-gesture mobile,
-- phím bổ trợ Ctrl/Cmd, iframe about:blank, khôi phục HLS/Native & iOS UI.
+- NGUYÊN NHI - BẢN 3.5 / LG webOS BACK, AUDIO PERSISTENCE & RECOVERY
+- Giữ nguyên danh sách kênh; vá lỗi tự tắt tiếng khi chuyển kênh
+- (userMuted, mồi play() đồng bộ cho HLS.js, tự mở tiếng ở thao tác đầu).
 - ================================================================ */
     const channels = [
 
@@ -333,7 +333,10 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     let bufferingCoverTimer=null, playbackProbeTimer=null, zapTimer=null, coverClearTimer=null;
     let iframeRevealTimer=null, fetchAbort=null, lastBackAt=0, lastMoveAt=0;
     let lastChannelSwitchAt=0, pausedAt=0;
+    /* [CODE CŨ LỖI v3.4 - thiếu biến userMuted tách biệt ý định người dùng với autoMutedByPolicy]
     let autoMutedByPolicy=false, wakeLock=null, iframeAudioOpen=false;
+    */
+    let autoMutedByPolicy=false, userMuted=false, wakeLock=null, iframeAudioOpen=false;
     let iframeNavigated=false, userPaused=false, zapOriginIndex=null;
     let playbackState='idle';
     let videoProgressTime=0, videoProgressAt=0;
@@ -584,6 +587,8 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     function toggleMute(){
       if(isIframeActive()){openIframeAudio();return}
       video.muted=!video.muted;
+      userMuted=video.muted; // [VÁ LỖI v3.5] Ghi nhận đúng ý định bật/tắt tiếng của người dùng
+      if(!video.muted)video.volume=1;
       autoMutedByPolicy=false;
       updateMuteUI();
       setStatus(video.muted?'Đã tắt tiếng':'Đã bật tiếng',false,1200);
@@ -864,9 +869,22 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         }
         handleStreamFailure(ctx,phase,'Nguồn HLS bị gián đoạn hoặc không tương thích');
       });
+      /* [CODE CŨ LỖI v3.4 - không mồi video.play() đồng bộ nên khi chuyển từ iframe sang m3u8 dễ mất user-gesture và bị ép tắt tiếng]
       try{
         player.attachMedia(video);
         player.loadSource(url);
+      }catch(e){handleStreamFailure(ctx,phase,'Lỗi khởi tạo trình phát HLS');return}
+      */
+      try{
+        player.attachMedia(video);
+        player.loadSource(url);
+        // Mồi play() đồng bộ trong call-stack thao tác người dùng để giữ quyền phát có tiếng khi MANIFEST_PARSED chạy sau
+        if(!userMuted){
+          video.muted=false;
+          video.volume=1;
+          const prime=video.play();
+          if(prime&&typeof prime.catch==='function')prime.catch(()=>{});
+        }
       }catch(e){handleStreamFailure(ctx,phase,'Lỗi khởi tạo trình phát HLS');return}
       armStartTimeout(ctx,phase,CONFIG.videoStartTimeoutMs,'HLS.js không bắt đầu phát');
     }
@@ -973,7 +991,14 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       if(remember&&index!==baseIndex)previousIndex=baseIndex;
       currentIndex=index;
       userPaused=false;pausedAt=0;
+      /* [CODE CŨ LỖI v3.4 - chỉ gỡ muted khi autoMutedByPolicy=true, dễ bị kẹt tắt tiếng khi chuyển kênh]
       if(autoMutedByPolicy&&!isInitial){video.muted=false;autoMutedByPolicy=false}
+      */
+      if(!isInitial){
+        video.muted=userMuted;
+        video.volume=1;
+        autoMutedByPolicy=false;
+      }
       playbackState='loading';
       updateRecall();updateUI();updateMuteUI();updatePlayBtnUI();
       showCover('Đang mở '+channels[index].name,'Kết nối nguồn phát…');
@@ -1034,6 +1059,12 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       stopCurrentPlayer();
       currentIndex=nextIndex;
       playbackState='loading';
+      // [VÁ LỖI v3.5] Giữ trạng thái tiếng khi bấm chuyển kênh liên tiếp
+      if(!userMuted){
+        video.muted=false;
+        video.volume=1;
+        autoMutedByPolicy=false;
+      }
       updateUI();updateMuteUI();updatePlayBtnUI();
       showCover('Đang mở '+channels[nextIndex].name,'Chuẩn bị kết nối nguồn phát…');
       setStatus('',false);
@@ -1500,6 +1531,21 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       }
     });
 
+    /* ---------------- tự bật lại tiếng ở thao tác đầu tiên nếu bị chặn Autoplay ---------------- */
+    function unlockAudioOnFirstGesture(e){
+      if(!autoMutedByPolicy||userMuted||isIframeActive())return;
+      if(e&&e.target&&e.target.closest&&e.target.closest('#muteBtn,#muteActionBtn,#video'))return;
+      video.muted=false;
+      video.volume=1;
+      autoMutedByPolicy=false;
+      updateMuteUI();
+      setStatus('',false);
+      if(video.paused&&playbackState!=='loading'&&playbackState!=='error'&&!userPaused&&activeLoad){
+        tryPlay(activeLoad,activeLoad.phase);
+      }
+    }
+    ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudioOnFirstGesture,true));
+
     /* ---------------- giữ màn hình sáng, khởi động ---------------- */
     async function requestWakeLock(){
       if('wakeLock' in navigator&&!document.hidden){
@@ -1529,6 +1575,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       visualizer.appendChild(b);
     }
     video.muted=false;
+    video.volume=1;
     updateRecall();updateUI();updateMuteUI();updatePlayBtnUI();updateFullscreenUI();
     requestChannel(currentIndex,{remember:false,isInitial:true});
     setTimeout(()=>{
@@ -1536,7 +1583,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       try{video.focus({preventScroll:true})}catch(_){}
     },300);
     scheduleQuickControlsHide();
-    console.info('[TV] webOS optimized v3.4 ready, device:',isWebOS?'webOS':'Browser');
+    console.info('[TV] webOS optimized v3.5 ready, device:',isWebOS?'webOS':'Browser');
 </script>
 </body>
 </html>
