@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Nguyên Nhi Cine</title>
-    <meta name="version" content="4.1">
+    <meta name="version" content="4.1.1">
 
     <!-- Cố định phiên bản để tránh lỗi bất ngờ khi thư viện cập nhật -->
     <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
@@ -718,7 +718,7 @@
                 transition-duration: .01ms !important;
             }
         }
-            /* Nguyên Nhi Cine · 4.1 */
+            /* Nguyên Nhi Cine · 4.1.1 */
         [hidden]{display:none!important}
         body{background:#090e19;--accent:#ffca62;--card:#141e30}
         nav{background:#090e19f5;padding:12px 4%;flex-wrap:wrap;gap:10px}
@@ -794,6 +794,16 @@
         #shelves [role=status]{color:#c3cfe0;font-size:.9rem}
         .movie-info small{color:#ffcf76;font-size:.78rem}
         @media(max-width:600px){.catalog-tools{font-size:.8rem}}
+    
+        #genre-panel{width:92%;max-width:1840px;margin:14px auto;padding:18px;background:#101b2d;border:1px solid #30415c;border-radius:16px}
+        #genre-options{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:6px}
+        #genre-options button{text-align:left;min-height:46px;font-size:1rem;padding:10px 14px}
+        #genre-options button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#32281c}
+        #genre-options button:focus,#genre-options button:hover{color:#111827;background:var(--accent)}
+        #genre-panel .section-header{margin:0 6px 10px}
+        #genre-panel .section-title{color:#ffcf76}
+        @media(max-width:1150px){#genre-options{grid-template-columns:repeat(4,minmax(0,1fr))}}
+        @media(max-width:710px){#genre-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#genre-panel{width:94%;padding:10px}#genre-options button{padding:8px}}
     </style>
 </head>
 
@@ -804,6 +814,7 @@
     <span class="today-time" id="today-time"></span>
     <div class="nav-actions">
         <button class="nav-btn active" data-view="home">Trang chủ</button>
+        <button class="nav-btn" id="open-genres" aria-controls="genre-panel" aria-expanded="false">Thể loại ▾</button>
         <button class="nav-btn" data-view="continue">Đang xem</button>
         <button class="nav-btn" data-view="favorites">Yêu thích</button>
         <button class="nav-btn" data-view="history">Lịch sử</button>
@@ -813,6 +824,13 @@
     </div>
 </nav>
 
+<section id="genre-panel" hidden aria-labelledby="genre-title">
+    <div class="section-header">
+        <h2 id="genre-title" class="section-title">Chọn thể loại</h2>
+        <button class="chip-btn" id="close-genres">Đóng ×</button>
+    </div>
+    <div id="genre-options"></div>
+</section>
 <header id="search-panel" hidden>
     <div class="search-wrap">
         <input id="search-input" type="search" autocomplete="off"
@@ -874,6 +892,8 @@
             <h2 class="section-title" id="list-title">Danh sách</h2>
             <div class="section-actions">
                 <button class="chip-btn" id="clear-list-btn" style="display:none;">Xóa danh sách</button>
+                <button class="chip-btn" id="retry-list" hidden>Thử lại</button>
+                <button class="chip-btn" id="change-genre" hidden>Đổi thể loại</button>
                 <button class="chip-btn" id="back-home-btn">Về trang chủ</button>
             </div>
         </div>
@@ -1198,6 +1218,10 @@ function updateOnlineState() {
 
 function setView(view, title = "") {
     state.currentView = view;
+    toggleGenres(false);
+    byId("change-genre").hidden=view!=="genre";
+    byId("retry-list").hidden=true;
+    byId("open-genres").classList.toggle("active",view==="genre");
     if(view!=="search"){
         ++searchRequestId;
         byId("search-panel").hidden=true;
@@ -1603,7 +1627,7 @@ function changeCatalog(id){
         if(shelfObserver) shelfObserver.observe(s.section);
         if(selected ? selected===s : !shelfObserver || shelves.indexOf(s)<2) loadShelf(s);
     }
-    if(state.currentView==="search") searchMovies(state.search.keyword);
+    if(state.currentView==="search" || state.currentView==="genre") searchMovies(state.search.keyword,1,state.search.genre);
 }
 
 function refreshShelf(s) {
@@ -1676,7 +1700,37 @@ function arrows(parent,grid,s) {
         return b;
     });
 }
+const genreList=[
+    ["Tâm lý","tam-ly"],["Hài hước","hai-huoc"],["Tình cảm","tinh-cam"],
+    ["Chính kịch","chinh-kich"],["Hành động","hanh-dong"],["Hoạt hình","hoat-hinh"],
+    ["Hình sự","hinh-su"],["Bí ẩn","bi-an"],["Kinh dị","kinh-di"],
+    ["Phiêu lưu","phieu-luu"],["Viễn tưởng","vien-tuong"],["Khoa học","khoa-hoc"],
+    ["Cổ trang","co-trang"],["Võ thuật","vo-thuat"],["Chiến tranh","chien-tranh"],
+    ["Gia đình","gia-dinh"],["Học đường","hoc-duong"],["Thể thao","the-thao"],
+    ["Âm nhạc","am-nhac"],["Tài liệu","tai-lieu"],["Thần thoại","than-thoai"],
+    ["Kinh điển","kinh-dien"],["Miền Tây","mien-tay"]
+].map(([name,slug])=>({name,path:"the-loai/"+slug,alt:slug==="hoat-hinh"?"danh-sach/hoat-hinh":null}));
+
+function toggleGenres(open){
+    byId("genre-panel").hidden=!open;
+    byId("open-genres").setAttribute("aria-expanded",String(open));
+    if(!open) return;
+    byId("search-panel").hidden=true;
+    byId("open-search").setAttribute("aria-expanded","false");
+    const buttons=Array.from(byId("genre-options").children);
+    const current=state.currentView==="genre" && state.search.genre;
+    buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(genreList[i]===current)));
+    window.scrollTo(0,0);
+    const active=buttons[genreList.indexOf(current)] || buttons[0];
+    active.focus({preventScroll:true});
+    if(active.getBoundingClientRect && active.getBoundingClientRect().bottom>window.innerHeight) active.scrollIntoView({block:"center"});
+}
 function setupCinema() {
+    genreList.forEach(g=>makeButton(g.name,()=>searchMovies("",1,g),byId("genre-options")));
+    byId("open-genres").onclick=()=>toggleGenres(byId("genre-panel").hidden);
+    byId("close-genres").onclick=()=>{toggleGenres(false);byId("open-genres").focus()};
+    byId("change-genre").onclick=()=>toggleGenres(true);
+    byId("retry-list").onclick=()=>searchMovies(state.search.keyword,state.search.page,state.search.genre);
     const filters=byId("filters");
     makeButton("Tất cả",()=>chooseShelf(null),filters).id="everything";
     document.querySelectorAll("[data-source]").forEach(b=>{
@@ -1743,7 +1797,7 @@ function setupCinema() {
         }
     };
     setInterval(()=>{
-        if(!paused && !document.hidden && state.currentView==="home" && !selected &&
+        if(byId("genre-panel").hidden && !paused && !document.hidden && state.currentView==="home" && !selected &&
             !els.playerModal.classList.contains("open") && !spot.matches(":hover, :focus-within, .expanded") &&
             spot.getBoundingClientRect().bottom>0) showFeature(1);
     },10000);
@@ -1757,6 +1811,11 @@ function moveFocus(event) {
     if(event.defaultPrevented) return;
     if(!modal && (key==="Escape" || [461,10009].includes(event.keyCode))){
         event.preventDefault();
+        if(!byId("genre-panel").hidden){
+            toggleGenres(false);
+            byId("open-genres").focus();
+            return;
+        }
         if(state.currentView!=="home" || selected || !byId("search-panel").hidden) setView("home");
         byId("brand-link").focus();
         return;
@@ -1765,7 +1824,7 @@ function moveFocus(event) {
     const horizontal=key==="ArrowLeft" || key==="ArrowRight";
     if(horizontal && from.matches("input")) return;
     const dir=key==="ArrowLeft" || key==="ArrowUp" ? -1 : 1;
-    const root=modal ? els.playerModal : document.body;
+    const root=modal ? els.playerModal : !byId("genre-panel").hidden ? byId("genre-panel") : document.body;
     let next=null;
     const card=from.closest(".movie-card");
     if(horizontal && card && card.parentElement.classList.contains("rail")){
@@ -1801,26 +1860,31 @@ function moveFocus(event) {
         next.scrollIntoView({block:"center",inline:"nearest"});
 }
 
-async function searchMovies(keyword, page = 1) {
+async function searchMovies(keyword, page = 1, genre = null) {
     keyword = keyword.trim();
-    if (!keyword) {
+    if (!genre && !keyword) {
         setView("home");
         return;
     }
 
-    const requestId = ++searchRequestId;
-    state.search = { keyword, page, total: 1, limits:page>1 && keyword===state.search.keyword ? state.search.limits : {} };
-    setView("search", `Kết quả tìm kiếm: ${keyword}`);
+    const previous=state.search;
+    state.search={keyword,genre,page,total:1,limits:page>1 && keyword===previous.keyword && genre===previous.genre ? previous.limits : {}};
+    if(genre) {
+        setView("genre","Thể loại · "+genre.name);
+        byId("change-genre").focus({preventScroll:true});
+    } else setView("search","Kết quả tìm kiếm: "+keyword);
+    const requestId=++searchRequestId;
     els.listGrid.innerHTML = '<div class="empty-state">Đang tìm kiếm…</div>';
     els.searchPagination.style.display = "none";
     showNotice("");
 
     try {
-        const result=await catalogPage({keyword,name:"Tìm kiếm",limits:state.search.limits},page);
+        const result=await catalogPage({...(genre || {keyword,name:"Tìm kiếm"}),limits:state.search.limits},page);
         if(requestId!==searchRequestId) return;
         const {items,total}=result;
         state.search.total=total;
         state.search.limits=result.limits;
+        byId("retry-list").hidden=!result.partial;
         if(result.partial) showNotice("Một số kho chưa phản hồi. Đang hiển thị các kho còn lại.");
         renderGrid(items,els.listGrid,{emptyText:"Chưa có kết quả trên trang này."});
         els.searchPagination.style.display=total>1?"flex":"none";
@@ -1829,8 +1893,9 @@ async function searchMovies(keyword, page = 1) {
         document.getElementById("search-next").disabled = page >= total;
     } catch {
         if (requestId !== searchRequestId) return;
+        byId("retry-list").hidden=false;
         renderGrid([], els.listGrid, {
-            emptyText: "Không thể tìm kiếm lúc này. Hãy kiểm tra kết nối mạng."
+            emptyText: "Chưa tải được danh sách. Hãy thử lại hoặc chọn kho khác."
         });
     }
 }
@@ -2744,6 +2809,7 @@ function setupEvents() {
     els.clearListBtn.addEventListener("click", clearCurrentList);
 
     byId("open-search").onclick=()=>{
+        toggleGenres(false);
         const panel=byId("search-panel");
         clearTimeout(debounceId);
         panel.hidden=!panel.hidden;
@@ -2752,10 +2818,10 @@ function setupEvents() {
     };
 
     document.getElementById("search-prev").addEventListener("click", () => {
-        searchMovies(state.search.keyword, state.search.page - 1);
+        searchMovies(state.search.keyword, state.search.page - 1, state.search.genre);
     });
     document.getElementById("search-next").addEventListener("click", () => {
-        searchMovies(state.search.keyword, state.search.page + 1);
+        searchMovies(state.search.keyword, state.search.page + 1, state.search.genre);
     });
 
     document.getElementById("clear-progress-btn").addEventListener("click", () => {
