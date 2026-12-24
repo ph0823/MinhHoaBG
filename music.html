@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1db954">
-<title>Trình nhạc - v5.2 • Google Drive</title>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
+<title>Trình nhạc - v5.2.1 • Google Drive</title>
+
 <!-- COOP cho OAuth popup phải cấu hình ở HTTP server: Cross-Origin-Opener-Policy: same-origin-allow-popups -->
 <style>
 :root{
@@ -669,6 +669,9 @@ body{
   .player{padding-left:9px!important;padding-right:9px!important}
 }
 
+#googleHelp{position:fixed;z-index:60;top:60px;right:10px;width:400px;max-width:calc(100vw - 20px);max-height:75vh;overflow:auto;background:#14221c;color:white;border:1px solid #416653;border-radius:14px;padding:16px;box-shadow:0 8px 32px #0009;font-size:14px;line-height:1.5}
+#googleHelp p{margin:5px 0 12px;color:#cce1d6;overflow-wrap:anywhere}
+#googleHelp button{margin:3px 3px 3px 0}
 </style>
 </head>
 <body>
@@ -818,6 +821,13 @@ body{
   </main>
 </div>
 
+<section id="googleHelp" role="region" aria-live="polite" aria-labelledby="googleHelpTitle" hidden>
+  <strong id="googleHelpTitle">Kết nối Google Drive</strong>
+  <p id="googleReason"></p>
+  <button type="button" class="auth-button" id="googleSameTab">Đăng nhập ngay trong tab này</button>
+  <button type="button" class="auth-button secondary" id="googleDismiss">Đóng</button>
+  <p id="googleHint"></p>
+</section>
 <footer id="networkDiagnostics" class="network-diagnostics no-file" role="status">
   <span id="diagnosticDot" class="diag-dot" aria-hidden="true"></span>
   <span id="diagnosticText" class="diag-text"></span>
@@ -2869,6 +2879,8 @@ function handleDocumentVisibility() {
 function bindEvents() {
   const debouncedRenderList = debounce(renderList, 160);
   els.driveLogin.addEventListener('click', requestGoogleDriveAccess);
+  $('googleSameTab').addEventListener('click', startDriveRedirect);
+  $('googleDismiss').addEventListener('click', () => { $('googleHelp').hidden = true; });
   els.driveLogout.addEventListener('click', disconnectGoogleDrive);
   els.menu.addEventListener('click', () => els.sidebar.classList.toggle('open'));
   els.search.addEventListener('input', debouncedRenderList);
@@ -3200,60 +3212,73 @@ async function apiOnce(action, params, externalSignal) {
   );
 }
 
-function loadGoogleIdentityServicesFallback() {
-  if (window.google && window.google.accounts && window.google.accounts.oauth2) {
-    return Promise.resolve();
-  }
-  if (document.querySelector('script[data-gis-fallback="1"]')) {
-    return Promise.resolve();
-  }
+// Use one GIS script, loaded only after any OAuth fragment has been removed.
+function waitForGoogleIdentityServices() {
+  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
+    const fail = () => reject(new Error('Không tải được dịch vụ đăng nhập Google.'));
+    const timer = setTimeout(fail, 12000);
+    script.onload = () => {
+      clearTimeout(timer);
+      if (window.google && google.accounts && google.accounts.oauth2) resolve();
+      else fail();
+    };
+    script.onerror = () => { clearTimeout(timer); fail(); };
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
-    script.defer = true;
-    script.dataset.gisFallback = '1';
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error('Không tải được Google Identity Services.'));
     document.head.appendChild(script);
   });
 }
 
-function waitForGoogleIdentityServices(timeout = 15000) {
-  return new Promise((resolve, reject) => {
-    const startedAt = performance.now();
-
-    const check = () => {
-      if (
-        window.google &&
-        window.google.accounts &&
-        window.google.accounts.oauth2
-      ) {
-        resolve();
-        return;
-      }
-
-      if (performance.now() - startedAt >= timeout) {
-        loadGoogleIdentityServicesFallback()
-          .then(() => {
-            window.setTimeout(() => {
-              if (window.google && window.google.accounts && window.google.accounts.oauth2) resolve();
-              else reject(new Error(IS_OPERA_BROWSER
-                ? 'Opera chưa tải được dịch vụ đăng nhập Google. Hãy tắt Trình chặn quảng cáo/Trình theo dõi cho trang này rồi tải lại.'
-                : 'Không tải được dịch vụ đăng nhập Google.'));
-            }, 900);
-          })
-          .catch(() => reject(new Error(IS_OPERA_BROWSER
-            ? 'Opera đang chặn dịch vụ đăng nhập Google. Hãy cho phép accounts.google.com rồi tải lại trang.'
-            : 'Không tải được dịch vụ đăng nhập Google.')));
-        return;
-      }
-
-      window.setTimeout(check, 120);
-    };
-
-    check();
-  });
+const DRIVE_REDIRECT_KEY = 'music_drive_redirect_v1';
+function driveReturnUrl() {
+  return location.origin + location.pathname;
+}
+function showGoogleHelp(reason) {
+  $('googleReason').textContent = reason;
+  $('googleHint').textContent = 'Trang sẽ tải lại và dừng nhạc. Nếu Google báo redirect_uri_mismatch, hãy thêm địa chỉ sau vào Authorized redirect URIs của ứng dụng Google Cloud. ' + driveReturnUrl();
+  $('googleHelp').hidden = false;
+}
+function startDriveRedirect() {
+  if (window.top !== window.self || location.protocol !== 'https:') {
+    $('googleReason').textContent = 'Hãy mở trang nhạc trực tiếp trong một tab HTTPS rồi thử lại.';
+    return;
+  }
+  try {
+    const nonce = crypto.getRandomValues(new Uint8Array(32));
+    const state = Array.from(nonce, value => value.toString(16).padStart(2, '0')).join('');
+    const uri = driveReturnUrl();
+    sessionStorage.setItem(DRIVE_REDIRECT_KEY, JSON.stringify({state, uri, time: Date.now()}));
+    const params = new URLSearchParams({
+      client_id: GOOGLE_CLIENT_ID, redirect_uri: uri, response_type: 'token',
+      scope: GOOGLE_DRIVE_SCOPE, state, prompt: 'select_account'
+    });
+    savePosition(true);
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + params.toString());
+  } catch (_) {
+    $('googleReason').textContent = 'Không thể tạo phiên đăng nhập. Hãy kiểm tra quyền lưu dữ liệu của trang.';
+  }
+}
+function consumeDriveRedirect() {
+  const fields = new URLSearchParams(location.hash.slice(1));
+  if (!fields.has('access_token') && !fields.has('error')) return;
+  history.replaceState(history.state, '', location.pathname + location.search);
+  const saved = sessionStorage.getItem(DRIVE_REDIRECT_KEY);
+  sessionStorage.removeItem(DRIVE_REDIRECT_KEY);
+  const pending = saved && JSON.parse(saved);
+  if (!pending || !pending.state || pending.state !== fields.get('state') ||
+      pending.uri !== driveReturnUrl() || !Number.isFinite(pending.time) ||
+      pending.time > Date.now() || Date.now() - pending.time > 600000) {
+    throw new Error('Phiên xác nhận không khớp hoặc đã hết hạn. Vui lòng kết nối lại.');
+  }
+  if (fields.has('error')) throw new Error('Google chưa cấp quyền đọc Drive.');
+  const expires = Number(fields.get('expires_in'));
+  if (!fields.get('access_token') || !Number.isFinite(expires) || expires <= 0 ||
+      !(fields.get('scope') || '').split(' ').includes(GOOGLE_DRIVE_SCOPE)) {
+    throw new Error('Thiếu thông tin phiên hoặc quyền đọc Drive. Vui lòng kết nối lại.');
+  }
+  applyGoogleTokenResponse({access_token: fields.get('access_token'), expires_in: expires});
 }
 
 function saveGoogleDriveSession() {
@@ -3313,7 +3338,7 @@ function clearGoogleRefreshTimer() {
 // A timer may update the UI, never start a Google popup.
 function scheduleGoogleTokenRefresh() {
   clearGoogleRefreshTimer();
-  if (!googleAuthReady || !googleAccessToken) return;
+  if (!googleAccessToken) return;
   const remaining = googleTokenExpiresAt - Date.now();
   if (remaining <= 0) {
     updateGoogleAuthUi(false);
@@ -3353,12 +3378,14 @@ function requestGoogleAccessToken() {
   googleTokenRequestPromise = pending;
   if (IS_TV_DEVICE) {
     tvGoogleOAuthTimeout = setTimeout(() => {
+      showGoogleHelp('TV chưa nhận được phản hồi từ Google.');
       settleGoogleTokenRequest(false, new Error('TV chưa nhận được phản hồi từ Google.'));
     }, TV_OAUTH_TIMEOUT_MS);
   }
   try {
-    googleTokenClient.requestAccessToken({ prompt: hasRememberedGoogleAuthorization() ? '' : 'consent' });
+    googleTokenClient.requestAccessToken({ prompt: 'select_account' });
   } catch (error) {
+    showGoogleHelp('Không thể bắt đầu đăng nhập bằng cửa sổ Google.');
     settleGoogleTokenRequest(false, error);
   }
   return pending;
@@ -3415,20 +3442,24 @@ async function initializeGoogleDriveAuth() {
   googleTokenClient = null;
   els.driveLogin.disabled = true;
 
-  const restoredFromRefresh = restoreGoogleDriveSession();
-  const rememberedAuthorization = hasRememberedGoogleAuthorization();
-
-  if (restoredFromRefresh || rememberedAuthorization) {
+  let redirectError = '';
+  try { consumeDriveRedirect(); } catch (error) { redirectError = error.message; }
+  const restored = hasValidGoogleDriveToken() || restoreGoogleDriveSession();
+  const remembered = hasRememberedGoogleAuthorization();
+  updateGoogleAuthUi(restored);
+  if (restored) {
+    scheduleGoogleTokenRefresh();
     els.folderTitle.textContent = 'Đang khôi phục Google Drive...';
-    els.fileList.innerHTML = '<li class="empty">Đang kết nối lại thư viện...</li>';
+    loadDirectory(GOOGLE_ROOT_FOLDER_ID, true);
   } else {
-    els.folderTitle.textContent = 'Đang khởi tạo Google Drive...';
-    els.fileList.innerHTML = '<li class="empty">Đang tải dịch vụ đăng nhập Google...</li>';
+    els.folderTitle.textContent = 'Chưa kết nối Google Drive';
+    els.fileList.innerHTML = remembered
+      ? '<li class="empty">Nhấn “Kết nối lại” để mở thư viện.</li>'
+      : '<li class="empty">Nhấn “Kết nối Drive” để mở thư viện.</li>';
   }
-
+  if (redirectError) showGoogleHelp(redirectError);
   try {
     await waitForGoogleIdentityServices();
-
     googleTokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
       scope: GOOGLE_DRIVE_SCOPE,
@@ -3436,39 +3467,23 @@ async function initializeGoogleDriveAuth() {
       error_callback: error => {
         const type = error && error.type;
         const message = type === 'popup_failed_to_open'
-          ? 'Trình duyệt chặn cửa sổ Google. Cho phép popup cho trang này rồi nhấn Kết nối lại.'
+          ? 'Google không mở được cửa sổ đăng nhập. Bạn có thể đăng nhập ngay trong tab này.'
           : type === 'popup_closed' ? 'Bạn đã đóng cửa sổ Google.' : 'Không thể mở đăng nhập Google.';
+        if (type !== 'popup_closed') showGoogleHelp(message);
         settleGoogleTokenRequest(false, new Error(message));
       }
     });
     googleAuthReady = true;
-    els.driveLogin.disabled = false;
-    if (restoredFromRefresh && hasValidGoogleDriveToken()) {
-      scheduleGoogleTokenRefresh();
-      await loadDirectory(GOOGLE_ROOT_FOLDER_ID, true);
-      return;
-    }
-    updateGoogleAuthUi(false);
-    els.folderTitle.textContent = 'Chưa kết nối Google Drive';
-    els.fileList.innerHTML = IS_TV_DEVICE
-      ? '<li class="empty">Chọn Kết nối Drive trên TV. Nếu Google không hỗ trợ đăng nhập, bạn cần một phương thức xác thực ngoài trình duyệt TV.</li>'
-      : '<li class="empty">Nhấn “Kết nối Drive” để tiếp tục.</li>';
   } catch (error) {
-    googleAuthReady = false;
-    googleTokenClient = null;
-    els.driveLogin.disabled = true;
-    els.folderTitle.textContent = 'Không thể tải Google Drive';
-    if (IS_TV_DEVICE) {
-      console.warn('[LG webOS] Không khởi tạo được Google Identity Services:', error);
-      els.fileList.innerHTML = '<li class="empty">TV không tải được dịch vụ đăng nhập Google.</li>';
-    }
-    showToast(error && error.message ? error.message : 'Không tải được dịch vụ đăng nhập Google.', true);
+    if (!hasValidGoogleDriveToken()) showGoogleHelp(error.message);
+  } finally {
+    els.driveLogin.disabled = false;
   }
 }
 
 async function requestGoogleDriveAccess() {
   if (!googleAuthReady || !googleTokenClient) {
-    showToast('Dịch vụ đăng nhập Google chưa sẵn sàng.', true);
+    showGoogleHelp('Dịch vụ mở cửa sổ Google chưa sẵn sàng.');
     return;
   }
 
@@ -3479,6 +3494,7 @@ async function requestGoogleDriveAccess() {
   try {
     await requestGoogleAccessToken();
     if (generation !== authGeneration) return;
+    $('googleHelp').hidden = true;
     blockedNextId = '';
     setLoading(false);
     showToast('Đã kết nối Google Drive.');
@@ -3507,10 +3523,12 @@ function updateGoogleAuthUi(connected, due = false) {
   els.driveLogin.title = label;
   els.driveLogin.hidden = connected && !due;
   els.driveLogout.setAttribute('aria-label', 'Ngắt kết nối Drive');
-  els.driveLogout.hidden = !connected && !remembered;
+  els.driveLogout.hidden = !connected && !currentFolderId && !driveWaiters.size;
 }
 
 function disconnectGoogleDrive() {
+  $('googleHelp').hidden = true;
+  try { sessionStorage.removeItem(DRIVE_REDIRECT_KEY); } catch (_) {}
   ++authGeneration;
   if (directoryController) directoryController.abort();
   directoryController = null;
