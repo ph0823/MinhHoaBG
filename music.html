@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1db954">
-<title>Trình nhạc - v5.1 Clean Mobile + Opera</title>
+<title>Trình nhạc - v5.2 • Google Drive</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <!-- COOP cho OAuth popup phải cấu hình ở HTTP server: Cross-Origin-Opener-Policy: same-origin-allow-popups -->
 <style>
@@ -621,6 +621,8 @@ body{
   .drive-status span:last-child{display:none}
   .auth-button{padding:0 10px}
   .auth-button .auth-text{display:none}
+  #driveLogin:not([hidden]) .auth-text{display:inline;font-size:11px}
+  #driveLogin{padding:0 7px;white-space:nowrap}
 }
 
 
@@ -835,13 +837,10 @@ const GOOGLE_TOKEN_REFRESH_SKEW_MS = 2 * 60 * 1000;
 const TV_OAUTH_TIMEOUT_MS = 22000;
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
 const DRIVE_CHUNK_SIZE = 1024 * 1024;
-const APP_TYPE = 'audio';
 const API_RETRIES = 3, RETRY_BASE_MS = 650, RETRY_MAX_MS = 15000, REQUEST_TIMEOUT_MS = 25000;
-const RECOVERY_PROBE_BASE_MS = 1200, RECOVERY_PROBE_MAX_MS = 12000, RECOVERY_PROBE_TIMEOUT_MS = 8000;
-const STREAM_WATCHDOG_INTERVAL_MS = 1500, STREAM_STALL_THRESHOLD_MS = 12000, STREAM_LOW_BUFFER_SECONDS = 18;
-const INITIAL_CHUNKS_BEFORE_PLAY = 2, PREFETCH_SECONDS = 45;
+const STREAM_WATCHDOG_INTERVAL_MS = 2000, STREAM_STALL_THRESHOLD_MS = 12000;
 const CACHE_DB_NAME = 'gdrive-music-chunks-v6', CACHE_STORE_NAME = 'chunks', CACHE_DB_VERSION = 2;
-const MAX_CACHE_ENTRIES = 180, PLAYBACK_UI_INTERVAL_MS = 350, RECOVERY_BUFFER_TARGET_SECONDS = 300;
+const MAX_CACHE_ENTRIES = 180, PLAYBACK_UI_INTERVAL_MS = 350;
 
 const IS_TV_DEVICE = /web0s|webos|netcast|smarttv|tizen|hbbtv|aftb|aftm|aftt/i.test(navigator.userAgent || '');
 const IS_MOBILE_DEVICE = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || '');
@@ -906,9 +905,6 @@ const MSE_RESUME_BUFFER_AHEAD_SECONDS = IS_TV_DEVICE ? 30 : IS_MOBILE_DEVICE ? 4
 const MSE_KEEP_BEHIND_SECONDS = IS_TV_DEVICE ? 12 : IS_MOBILE_DEVICE ? 20 : 45;
 const MSE_QUOTA_RETRY_DELAY_MS = 650, MSE_BUFFER_CHECK_INTERVAL_MS = 500;
 
-const DIAGNOSTIC_PLAYBACK_CONFIRM_MS = 2200, DIAGNOSTIC_NETWORK_CONFIRM_FAILURES = 2;
-const DIAGNOSTIC_NETWORK_FAILURE_WINDOW_MS = 5000, DIAGNOSTIC_RECOVERY_STABLE_MS = 1800;
-const DIAGNOSTIC_PLAYBACK_FRESH_MS = 1400, DIAGNOSTIC_RECOVERY_BUFFER_SECONDS = 3, DIAGNOSTIC_CANDIDATE_BUFFER_SECONDS = 2.5;
 
 const $ = id => document.getElementById(id);
 const els = {
@@ -931,10 +927,12 @@ const els = {
 const players = [$('audioA'), $('audioB')];
 let activePlayerIndex = 0, folderStack = [], currentItems = [], audioItems = [];
 let currentFolderId = '', currentFolderName = '', activeFileId = '', activeIndex = -1;
-let loadToken = 0, folderToken = 0, toastTimer = null, activeSession = null, cacheWriteCount = 0;
+let loadToken = 0, toastTimer = null, cacheWriteCount = 0;
 let cacheDbPromise = null, playbackUiTimer = null, streamWatchdogTimer = null;
 let lastEffectiveDuration = 0, lastSavedSecond = -1, shouldBePlaying = false;
-let recoveryProbePromise = null, lastRecoveryToastAt = 0;
+let directoryController = null, authGeneration = 0;
+let blockedNextId = '', watchAt = 0, watchPosition = -1, watchAttempts = 0;
+const driveWaiters = new Set();
 
 let googleTokenClient = null;
 let googleAccessToken = '';
@@ -1142,8 +1140,7 @@ const EFFECT_PRESETS = {
 };
 
 const networkState = { offline: !navigator.onLine, retrying: 0, failures: 0, lastSuccessAt: 0, lastFailureAt: 0, urgent: false, recovering: false, recoveryCycle: 0, recoveryMessage: '' };
-const connectionDiagnostics = { fileId: '', fileName: '', incidentCount: 0, incidentActive: false, incidentStartedAt: 0, incidentKind: '', incidentReason: '', lastIncidentReason: '', totalInterruptedMs: 0, lastIncidentMs: 0, lastIncidentEndedAt: 0, candidateTimer: 0, candidateStartedAt: 0, candidatePlayerTime: 0, candidateKind: '', candidateReason: '', playbackEverStarted: false, lastPlaybackTime: 0, lastPlaybackProgressAt: 0, lastNetworkFailureAt: 0, consecutiveNetworkFailures: 0, lastNetworkSuccessAt: 0, recoveryStableSince: 0, ignorePlaybackEventsUntil: 0 };
-let connectionDiagnosticTimer = 0, diagnosticRecoveryProbePromise = null;
+let connectionDiagnosticTimer = 0;
 let standbyState = {
   token: 0,
   track: null,
@@ -1337,6 +1334,15 @@ function cancelTransitionKeepCurrent() {
   }
 }
 
+async function playAndConfirm(player, signal) {
+  throwIfAborted(signal);
+  // Start the timeout immediately, even when play() itself never settles.
+  const playing = player.play();
+  const confirmed = waitForPlaybackStart(player, signal);
+  if (!playing) return confirmed;
+  return Promise.race([confirmed, playing.then(() => confirmed)]);
+}
+
 function waitForPlaybackStart(
   player,
   signal,
@@ -1459,7 +1465,7 @@ function init() {
   }
   startConnectionDiagnostics();
   startVisualizer();
-  startStreamWatchdog();
+
   bindTvKeepAwake();
   scheduleIdleTask(() => openChunkDb().then(() => pruneChunkCache()).catch(() => {}), 1800);
   pruneSavedPositions();
@@ -2752,21 +2758,26 @@ function isTypingElement(element) {
 function closeMobileSidebar() {
   if (window.matchMedia('(max-width: 820px)').matches) els.sidebar.classList.remove('open');
 }
-function seekRelative(seconds) {
-  const player = activeAudio();
-  if (!player || !player.src || !Number.isFinite(player.currentTime)) return;
-  const duration = getEffectiveDuration(player);
-  const target = Math.max(0, duration > 0 ? Math.min(duration, player.currentTime + seconds) : player.currentTime + seconds);
-  const session = playerStreamSessions[activePlayerIndex];
-  if (session && !session.completed && player.buffered && player.buffered.length) {
-    let start = 0, end = 0;
-    try { start = player.buffered.start(0); end = player.buffered.end(player.buffered.length - 1); } catch (_) {}
-    if (target < start - .2 || target > end + .5) {
-      showToast(`Chỉ có thể tua trong vùng đã tải: ${formatTime(start)} – ${formatTime(end)}.`);
-      return;
-    }
+function canSeekTo(player, target) {
+  if (!Number.isFinite(target) || target < 0) return false;
+  if (!playerStreamSessions[players.indexOf(player)]) return true;
+  const ranges = player.buffered;
+  for (let i = 0; i < ranges.length; i++) {
+    if (target >= ranges.start(i) && target < ranges.end(i)) return true;
   }
-  try { player.currentTime = target; syncPlaybackUi(); } catch (_) {}
+  return false;
+}
+function seekToTime(target) {
+  const player = activeAudio();
+  if (!player.src) return;
+  if (canSeekTo(player, target)) {
+    try { player.currentTime = target; } catch (_) {}
+  } else showToast('Vị trí này chưa có trong bộ đệm.');
+  syncPlaybackUi();
+}
+function seekRelative(seconds) {
+  const target = playerTime() + seconds;
+  seekToTime(Math.max(0, Math.min(getEffectiveDuration() || target, target)));
 }
 function handleGlobalKeyboard(event) {
   if (event.defaultPrevented || isTypingElement(event.target)) return;
@@ -2843,11 +2854,13 @@ function handleGlobalKeyboard(event) {
 
 function handleDocumentVisibility() {
   if (document.hidden) {
+    savePosition(true);
     stopVisualizer();
     stopPlaybackUiTicker();
     return;
   }
 
+  scheduleGoogleTokenRefresh();
   startVisualizer();
   if (!activeAudio().paused && activeAudio().src) startPlaybackUiTicker();
   syncPlaybackUi();
@@ -2887,26 +2900,25 @@ function bindEvents() {
     try { localStorage.setItem('audio_auto_next', els.autoNext.checked ? '1' : '0'); } catch (_) {}
     if (els.autoNext.checked) scheduleNextPreload(); else clearStandby();
   });
-  els.seek.addEventListener('input', () => {
-    const player = activeAudio();
-    const target = Number(els.seek.value);
-    const session = playerStreamSessions[activePlayerIndex];
-    if (session && !session.completed && player.buffered && player.buffered.length) {
-      let start = 0, end = 0;
-      try { start = player.buffered.start(0); end = player.buffered.end(player.buffered.length - 1); } catch (_) {}
-      if (target < start - .2 || target > end + .5) {
-        showToast(`Vị trí này chưa được tải. Dữ liệu hiện có từ ${formatTime(start)} đến ${formatTime(end)}.`);
-        els.seek.value = String(player.currentTime || 0);
-        updateSeekProgressVisual(player);
-        return;
-      }
-    }
-    try { player.currentTime = target; syncPlaybackUi(); } catch (_) {}
-  });
+  els.seek.addEventListener('input', () => seekToTime(Number(els.seek.value)));
   document.addEventListener('keydown', handleGlobalKeyboard);
   document.addEventListener('visibilitychange', handleDocumentVisibility);
-  window.addEventListener('pagehide', cleanupEverything, { once: true });
-  window.addEventListener('beforeunload', cleanupEverything, { once: true });
+  window.addEventListener('pagehide', event => {
+    savePosition(true);
+    if (!event.persisted) { cleanupEverything(); return; }
+    stopVisualizer();
+    stopPlaybackUiTicker();
+    stopStreamWatchdog();
+    stopConnectionDiagnostics();
+    clearGoogleRefreshTimer();
+  });
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    scheduleGoogleTokenRefresh();
+    startConnectionDiagnostics();
+    handleDocumentVisibility();
+    if (!activeAudio().paused) startStreamWatchdog();
+  });
 }
 
 function disableUnsupportedAudioEffects(message) {
@@ -2971,9 +2983,7 @@ function resetTimeDisplay() {
 }
 function showToast(message, isError = false) { clearTimeout(toastTimer); els.toast.textContent = message; els.toast.className = `toast show${isError ? ' error' : ''}`; toastTimer = setTimeout(() => els.toast.className = 'toast', 3500); }
 /* cleanupEverything được định nghĩa ở phần lõi phát nhạc bên dưới. */
-function base64ToBytes(base64) { const binary = atob(base64); const bytes = new Uint8Array(binary.length); for (let index = 0; index < binary.length; index++) { bytes[index] = binary.charCodeAt(index); } return bytes; }
-function concatUint8Arrays(parts, totalLength) { const result = new Uint8Array(totalLength); let offset = 0; parts.forEach(part => { result.set(part, offset); offset += part.length; }); return result; }
-function normalizeText(value) { return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+function normalizeText(value) { return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim(); }
 function formatBytes(bytes) { if (!bytes) return '0 B'; const units = ['B', 'KB', 'MB', 'GB']; const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1); return (bytes / Math.pow(1024, index)).toFixed(index ? 1 : 0) + ' ' + units[index]; }
 function formatTime(value) { if (!Number.isFinite(value) || value < 0) { return '0:00'; } const hours = Math.floor(value / 3600); const minutes = Math.floor(value % 3600 / 60); const seconds = Math.floor(value % 60); return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}` : `${minutes}:${String(seconds).padStart(2, '0')}`; }
 function guessMime(extension) { return ({ mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', flac: 'audio/flac', webm: 'audio/webm'})[String(extension || '').toLowerCase()] || 'audio/mpeg'; }
@@ -3121,7 +3131,8 @@ async function api(
       networkState.failures++;
       networkState.lastFailureAt = Date.now();
 
-      if (attempt >= maxAttempts) {
+      if (!(error instanceof RetryableRequestError) || attempt >= maxAttempts) {
+        networkState.retrying = 0;
         updateNetworkDiagnostics();
         throw error;
       }
@@ -3146,7 +3157,7 @@ async function api(
 }
 
 async function apiOnce(action, params, externalSignal) {
-  requireGoogleDriveToken();
+  await ensureGoogleDriveToken(externalSignal);
 
   if (action === 'list') {
     return driveListFolder(
@@ -3278,7 +3289,7 @@ function restoreGoogleDriveSession() {
     const token = sessionStorage.getItem(GOOGLE_SESSION_TOKEN_KEY) || '';
     const expiresAt = Number(sessionStorage.getItem(GOOGLE_SESSION_EXPIRY_KEY) || 0);
 
-    if (!token || !expiresAt || Date.now() >= expiresAt - 30000) {
+    if (!token || !expiresAt || Date.now() >= expiresAt) {
       clearGoogleDriveSession();
       return false;
     }
@@ -3299,20 +3310,20 @@ function clearGoogleRefreshTimer() {
   }
 }
 
+// A timer may update the UI, never start a Google popup.
 function scheduleGoogleTokenRefresh() {
   clearGoogleRefreshTimer();
-  if (!googleTokenExpiresAt || !googleAuthReady || !hasRememberedGoogleAuthorization() || IS_TV_DEVICE) return;
-
-  const delay = Math.max(
-    15000,
-    googleTokenExpiresAt - Date.now() - GOOGLE_TOKEN_REFRESH_SKEW_MS
-  );
-
-  googleTokenRefreshTimer = window.setTimeout(() => {
-    refreshGoogleAccessTokenSilently('scheduled').catch(error => {
-      console.warn('Không thể tự làm mới token theo lịch:', error);
-    });
-  }, delay);
+  if (!googleAuthReady || !googleAccessToken) return;
+  const remaining = googleTokenExpiresAt - Date.now();
+  if (remaining <= 0) {
+    updateGoogleAuthUi(false);
+    return;
+  }
+  const due = remaining <= GOOGLE_TOKEN_REFRESH_SKEW_MS;
+  if (due && els.driveLogin.hidden) showToast('Phiên Drive sắp hết hạn. Nhấn Gia hạn để tiếp tục nghe.');
+  updateGoogleAuthUi(true, due);
+  googleTokenRefreshTimer = setTimeout(scheduleGoogleTokenRefresh,
+    due ? remaining : remaining - GOOGLE_TOKEN_REFRESH_SKEW_MS);
 }
 
 function settleGoogleTokenRequest(ok, value) {
@@ -3332,45 +3343,28 @@ function settleGoogleTokenRequest(ok, value) {
   }
 }
 
-function requestGoogleAccessToken(options = {}) {
-  const interactive = options.interactive === true;
-  const forceConsent = options.forceConsent === true;
-
-  if (!googleAuthReady || !googleTokenClient) {
-    return Promise.reject(new Error('Dịch vụ đăng nhập Google chưa sẵn sàng.'));
-  }
-
-  if (IS_TV_DEVICE && !interactive) {
-    return Promise.reject(new Error('LG webOS không hỗ trợ cấp lại Google OAuth tự động trong trình duyệt.'));
-  }
+function requestGoogleAccessToken() {
   if (googleTokenRequestPromise) return googleTokenRequestPromise;
-
-  googleTokenRequestPromise = new Promise((resolve, reject) => {
+  // Assign before calling GIS. A popup failure can arrive synchronously.
+  const pending = new Promise((resolve, reject) => {
     googleTokenRequestResolve = resolve;
     googleTokenRequestReject = reject;
-
-    try {
-      if (IS_TV_DEVICE) {
-        // Trên webOS chỉ thực hiện OAuth sau thao tác bấm trực tiếp của người dùng.
-        tvGoogleOAuthTimeout = window.setTimeout(() => {
-          console.warn('[LG webOS] Google OAuth không trả kết quả (popup/callback bị chặn hoặc trình duyệt không hỗ trợ).');
-          settleGoogleTokenRequest(false, new Error('TV không mở được cửa sổ đăng nhập Google.'));
-        }, TV_OAUTH_TIMEOUT_MS);
-      }
-      googleTokenClient.requestAccessToken({
-        prompt: forceConsent || (interactive && !hasRememberedGoogleAuthorization())
-          ? 'consent'
-          : ''
-      });
-    } catch (error) {
-      settleGoogleTokenRequest(false, error);
-    }
   });
-
-  return googleTokenRequestPromise;
+  googleTokenRequestPromise = pending;
+  if (IS_TV_DEVICE) {
+    tvGoogleOAuthTimeout = setTimeout(() => {
+      settleGoogleTokenRequest(false, new Error('TV chưa nhận được phản hồi từ Google.'));
+    }, TV_OAUTH_TIMEOUT_MS);
+  }
+  try {
+    googleTokenClient.requestAccessToken({ prompt: hasRememberedGoogleAuthorization() ? '' : 'consent' });
+  } catch (error) {
+    settleGoogleTokenRequest(false, error);
+  }
+  return pending;
 }
 
-async function applyGoogleTokenResponse(response) {
+function applyGoogleTokenResponse(response) {
   if (!response || !response.access_token) {
     throw new Error('Google không trả về mã truy cập hợp lệ.');
   }
@@ -3384,63 +3378,36 @@ async function applyGoogleTokenResponse(response) {
   return googleAccessToken;
 }
 
-async function handleGoogleTokenResponse(response) {
-  els.driveLogin.disabled = false;
-
+function handleGoogleTokenResponse(response) {
+  if (!googleTokenRequestPromise) return;
   try {
-    const token = await applyGoogleTokenResponse(response);
+    const token = applyGoogleTokenResponse(response);
     settleGoogleTokenRequest(true, token);
+    driveWaiters.forEach(resume => resume());
   } catch (error) {
     settleGoogleTokenRequest(false, error);
   }
 }
 
-async function refreshGoogleAccessTokenSilently(reason = 'refresh') {
-  if (hasValidGoogleDriveToken() && reason !== 'force' && reason !== 'scheduled') {
-    return googleAccessToken;
-  }
-
-  if (!hasRememberedGoogleAuthorization()) {
-    throw new Error('Thiết bị chưa ghi nhớ quyền Google Drive.');
-  }
-
-  try {
-    return await requestGoogleAccessToken({ interactive: false });
-  } catch (error) {
-    googleAccessToken = '';
-    googleTokenExpiresAt = 0;
-    clearGoogleDriveSession();
-    updateGoogleAuthUi(false);
-    throw error;
-  }
-}
-
-async function ensureGoogleDriveToken(options = {}) {
+// Keep in-flight reads parked until the user renews or cancels the request.
+async function ensureGoogleDriveToken(signal) {
+  throwIfAborted(signal);
   if (hasValidGoogleDriveToken()) return googleAccessToken;
-  if (!IS_TV_DEVICE && options.allowSilent !== false && hasRememberedGoogleAuthorization()) {
-    return refreshGoogleAccessTokenSilently(options.reason || 'ensure');
+  updateGoogleAuthUi(false);
+  if (!signal || !hasRememberedGoogleAuthorization()) {
+    throw new Error('Hãy nhấn Kết nối Drive để tiếp tục.');
   }
-  throw new Error('Phiên Google Drive cần được kết nối lại.');
-}
-
-async function restoreGoogleDriveAfterRefresh() {
-  if (!restoreGoogleDriveSession()) return false;
-
-  updateGoogleAuthUi(true);
-  els.folderTitle.textContent = 'Đang khôi phục Google Drive...';
-  els.fileList.innerHTML =
-    '<li class="empty">Đang khôi phục thư viện sau khi tải lại trang...</li>';
-
-  folderStack = [{ id: GOOGLE_ROOT_FOLDER_ID, name: driveRootName }];
-  fileInfoCache.clear();
-
-  try {
-    await loadDirectory(GOOGLE_ROOT_FOLDER_ID, true);
-    return true;
-  } catch (error) {
-    console.warn('Không thể khôi phục phiên Google Drive:', error);
-    return false;
-  }
+  showRecoveryStatus('Phiên Drive đã hết hạn • Nhấn Kết nối lại để tiếp tục');
+  return new Promise((resolve, reject) => {
+    const resume = () => {
+      signal.removeEventListener('abort', resume);
+      driveWaiters.delete(resume);
+      if (signal.aborted || !hasValidGoogleDriveToken()) reject(createAbortError());
+      else resolve(googleAccessToken);
+    };
+    driveWaiters.add(resume);
+    signal.addEventListener('abort', resume, { once: true });
+  });
 }
 
 async function initializeGoogleDriveAuth() {
@@ -3467,46 +3434,21 @@ async function initializeGoogleDriveAuth() {
       scope: GOOGLE_DRIVE_SCOPE,
       callback: handleGoogleTokenResponse,
       error_callback: error => {
-        console.warn('Google OAuth:', error);
-        els.driveLogin.disabled = false;
-        settleGoogleTokenRequest(false, new Error(
-          error && (error.message || error.type) ? (error.message || error.type) : 'Không thể tự kết nối Google.'
-        ));
+        const type = error && error.type;
+        const message = type === 'popup_failed_to_open'
+          ? 'Trình duyệt chặn cửa sổ Google. Cho phép popup cho trang này rồi nhấn Kết nối lại.'
+          : type === 'popup_closed' ? 'Bạn đã đóng cửa sổ Google.' : 'Không thể mở đăng nhập Google.';
+        settleGoogleTokenRequest(false, new Error(message));
       }
     });
-
     googleAuthReady = true;
-    scheduleGoogleTokenRefresh();
-
-    if (restoredFromRefresh && hasValidGoogleDriveToken()) {
-      try {
-        updateGoogleAuthUi(true);
-        folderStack = [{ id: GOOGLE_ROOT_FOLDER_ID, name: driveRootName }];
-        fileInfoCache.clear();
-        await loadDirectory(GOOGLE_ROOT_FOLDER_ID, true);
-        return;
-      } catch (error) {
-        console.warn('Token lưu trong phiên không còn dùng được, thử cấp lại im lặng:', error);
-        googleAccessToken = '';
-        googleTokenExpiresAt = 0;
-        clearGoogleDriveSession();
-      }
-    }
-
-    if (rememberedAuthorization && !IS_TV_DEVICE) {
-      try {
-        await refreshGoogleAccessTokenSilently('startup');
-        folderStack = [{ id: GOOGLE_ROOT_FOLDER_ID, name: driveRootName }];
-        fileInfoCache.clear();
-        await loadDirectory(GOOGLE_ROOT_FOLDER_ID, true);
-        return;
-      } catch (error) {
-        console.warn('Silent Auto Reconnect không thành công:', error);
-        updateGoogleAuthUi(false);
-      }
-    }
-
     els.driveLogin.disabled = false;
+    if (restoredFromRefresh && hasValidGoogleDriveToken()) {
+      scheduleGoogleTokenRefresh();
+      await loadDirectory(GOOGLE_ROOT_FOLDER_ID, true);
+      return;
+    }
+    updateGoogleAuthUi(false);
     els.folderTitle.textContent = 'Chưa kết nối Google Drive';
     els.fileList.innerHTML = IS_TV_DEVICE
       ? '<li class="empty">Chọn Kết nối Drive trên TV. Nếu Google không hỗ trợ đăng nhập, bạn cần một phương thức xác thực ngoài trình duyệt TV.</li>'
@@ -3530,37 +3472,67 @@ async function requestGoogleDriveAccess() {
     return;
   }
 
+  if (googleTokenRequestPromise) return;
+  const generation = authGeneration;
   els.driveLogin.disabled = true;
-
+  els.driveLogout.disabled = true;
   try {
-    await requestGoogleAccessToken({ interactive: true });
-    folderStack = [{ id: GOOGLE_ROOT_FOLDER_ID, name: driveRootName }];
-    fileInfoCache.clear();
-    showToast('Đã kết nối Google Drive. Thiết bị sẽ tự kết nối lại ở lần sau.');
-    await loadDirectory(GOOGLE_ROOT_FOLDER_ID, true);
+    await requestGoogleAccessToken();
+    if (generation !== authGeneration) return;
+    blockedNextId = '';
+    setLoading(false);
+    showToast('Đã kết nối Google Drive.');
+    if (!currentFolderId && !directoryController) await loadDirectory(GOOGLE_ROOT_FOLDER_ID, true);
+    else if (activeAudio().ended && els.autoNext.checked) startSeamlessNext();
+    else if (currentTrack) scheduleNextPreload();
   } catch (error) {
+    if (generation !== authGeneration) return;
+    if (hasValidGoogleDriveToken()) scheduleGoogleTokenRefresh();
+    else updateGoogleAuthUi(false);
+    showToast(error.message, true);
+  } finally {
     els.driveLogin.disabled = false;
-    updateGoogleAuthUi(false);
-    if (IS_TV_DEVICE) {
-      console.warn('[LG webOS] Đăng nhập Google không thành công:', error);
-      els.folderTitle.textContent = 'Chưa kết nối Google Drive';
-      els.fileList.innerHTML = '<li class="empty">Trình duyệt TV có thể không hỗ trợ cửa sổ đăng nhập Google. Không phải lỗi phát nhạc.</li>';
-      showToast('TV không mở được đăng nhập Google. Hãy kiểm tra trình duyệt webOS.', true);
-    } else {
-      showToast('Không thể kết nối Google Drive hoặc thao tác đã bị hủy.', true);
-    }
+    els.driveLogout.disabled = false;
   }
 }
 
-function updateGoogleAuthUi(connected) {
+function updateGoogleAuthUi(connected, due = false) {
+  const remembered = hasRememberedGoogleAuthorization();
   els.driveStatus.classList.toggle('connected', connected);
-  els.driveStatus.lastElementChild.textContent = connected ? 'Drive trực tiếp' : 'Chưa kết nối Drive';
-  els.driveLogin.hidden = connected;
-  els.driveLogout.hidden = !connected;
+  els.driveStatus.lastElementChild.textContent = due ? 'Sắp hết hạn' :
+    connected ? 'Drive trực tiếp' : remembered ? 'Cần kết nối lại' : 'Chưa kết nối Drive';
+  const label = due ? 'Gia hạn' : remembered ? 'Kết nối lại' : 'Kết nối Drive';
+  els.driveLogin.querySelector('.auth-text').textContent = label;
+  els.driveLogin.setAttribute('aria-label', label);
+  els.driveLogin.title = label;
+  els.driveLogin.hidden = connected && !due;
+  els.driveLogout.setAttribute('aria-label', 'Ngắt kết nối Drive');
+  els.driveLogout.hidden = !connected && !remembered;
 }
 
 function disconnectGoogleDrive() {
+  ++authGeneration;
+  if (directoryController) directoryController.abort();
+  directoryController = null;
   clearGoogleRefreshTimer();
+  savePosition(true);
+  shouldBePlaying = false;
+  clearStandby();
+  cancelActiveSession();
+  stopPlaybackUiTicker();
+  stopStreamWatchdog();
+  releaseScreenWakeLock();
+  resetTimeDisplay();
+  blockedNextId = '';
+  els.play.disabled = els.seek.disabled = true;
+  els.play.textContent = '▶';
+  els.trackTitle.textContent = 'Chưa chọn bài hát';
+  els.trackSub.textContent = '';
+  els.visualizerWrap.classList.remove('playing');
+  els.status.hidden = els.loading.hidden = els.mode.hidden = true;
+  if ('mediaSession' in navigator) {
+    try { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } catch (_) {}
+  }
 
   if (googleAccessToken && window.google && google.accounts && google.accounts.oauth2) {
     try { google.accounts.oauth2.revoke(googleAccessToken, () => {}); } catch (_) {}
@@ -3574,6 +3546,7 @@ function disconnectGoogleDrive() {
 
   currentItems = [];
   audioItems = [];
+  updateButtons();
   folderStack = [];
   currentFolderId = '';
   currentFolderName = '';
@@ -3584,19 +3557,15 @@ function disconnectGoogleDrive() {
   els.fileList.innerHTML = '<li class="empty">Nhấn “Kết nối Drive” để tải thư viện trực tiếp.</li>';
   els.playFolder.disabled = true;
   els.playFolder.textContent = 'Phát tất cả';
-  showToast('Đã ngắt kết nối Google Drive và xóa ghi nhớ trên thiết bị này.');
+  updateNetworkDiagnostics();
+  showToast('Đã ngắt Google Drive và dừng phát nhạc.');
 }
 
 function hasValidGoogleDriveToken() {
   return Boolean(
     googleAccessToken &&
-    Date.now() < googleTokenExpiresAt - 30000
+    Date.now() < googleTokenExpiresAt
   );
-}
-
-function requireGoogleDriveToken() {
-  if (hasValidGoogleDriveToken()) return;
-  throw new Error('Phiên Google Drive cần được làm mới.');
 }
 
 
@@ -3624,11 +3593,11 @@ function isDriveAuthenticationError(status, reasons = []) {
 }
 
 async function driveFetch(url, options = {}, externalSignal) {
-  await ensureGoogleDriveToken({ reason: 'drive-request' });
-
-  let authRetryUsed = false;
-
+  const generation = authGeneration;
   while (true) {
+    throwIfAborted(externalSignal);
+    const token = await ensureGoogleDriveToken(externalSignal);
+    if (generation !== authGeneration) throw createAbortError();
     const controller = new AbortController();
     let timedOut = false;
     const abortFromOutside = () => controller.abort();
@@ -3645,7 +3614,7 @@ async function driveFetch(url, options = {}, externalSignal) {
     }, timeoutMs);
 
     const headers = new Headers(options.headers || {});
-    headers.set('Authorization', `Bearer ${googleAccessToken}`);
+    headers.set('Authorization', `Bearer ${token}`);
 
     try {
       const fetchOptions = { ...options, headers, signal: controller.signal, cache: 'no-store' };
@@ -3654,30 +3623,26 @@ async function driveFetch(url, options = {}, externalSignal) {
 
       if (!response.ok) {
         const details = await readDriveErrorResponse(response);
+        if (timedOut) throw new RetryableRequestError('Google Drive phản hồi quá chậm.', 408);
 
         if (isDriveAuthenticationError(details.status, details.reasons)) {
-          if (!authRetryUsed && hasRememberedGoogleAuthorization()) {
-            authRetryUsed = true;
+          if (generation !== authGeneration) throw createAbortError();
+          if (token === googleAccessToken) {
             googleAccessToken = '';
             googleTokenExpiresAt = 0;
+            clearGoogleRefreshTimer();
             clearGoogleDriveSession();
-
-            try {
-              await refreshGoogleAccessTokenSilently('force');
-              continue; // Phát lại chính request vừa lỗi, tối đa một lần.
-            } catch (refreshError) {
-              updateGoogleAuthUi(false);
-              throw new Error('Google cần xác minh lại tài khoản. Hãy nhấn “Kết nối Drive”.');
-            }
+            updateGoogleAuthUi(false);
           }
-
-          googleAccessToken = '';
-          googleTokenExpiresAt = 0;
-          clearGoogleDriveSession();
-          updateGoogleAuthUi(false);
-          throw new Error('Google cần xác minh lại tài khoản. Hãy nhấn “Kết nối Drive”.');
+          // The next iteration waits for a click, or uses a newer token.
+          continue;
         }
 
+        if (details.status === 404) {
+          const missing = new Error('Bài hát hoặc thư mục không còn trên Drive.');
+          missing.status = 404;
+          throw missing;
+        }
         if (details.status === 403) {
           const limited = details.reasons.some(reason =>
             ['rateLimitExceeded', 'userRateLimitExceeded'].includes(reason)
@@ -3697,14 +3662,17 @@ async function driveFetch(url, options = {}, externalSignal) {
 
         throw new Error(details.message || `Google Drive trả về HTTP ${details.status}.`);
       }
-
+      // Keep timeout and external cancellation active through the response body.
+      const data = headers.has('Range') ? await response.arrayBuffer() : await response.json();
+      if (generation !== authGeneration) throw createAbortError();
       networkState.lastSuccessAt = Date.now();
       networkState.failures = Math.max(0, networkState.failures - 1);
-      return response;
+      return { status: response.status, headers: response.headers, data };
     } catch (error) {
       if (externalSignal && externalSignal.aborted) throw createAbortError();
+      if (timedOut) throw new RetryableRequestError("Google Drive phản hồi quá chậm.", 408);
       if (error && error.name === 'AbortError') {
-        if (timedOut) throw new RetryableRequestError('Google Drive phản hồi quá chậm.', 408);
+
         throw createAbortError();
       }
       if (error instanceof RetryableRequestError) throw error;
@@ -3773,7 +3741,7 @@ async function driveListFolder(
       );
 
     const data =
-      await response.json();
+      response.data;
 
     if (Array.isArray(data.files)) {
       allFiles.push(...data.files);
@@ -3826,7 +3794,7 @@ async function driveListFolder(
       );
 
     const folderData =
-      await folderResponse.json();
+      folderResponse.data;
 
     folderName =
       folderData.name || 'Thư mục';
@@ -3837,7 +3805,7 @@ async function driveListFolder(
   ) {
     driveRootName = folderName;
   }
-
+  throwIfAborted(signal);
   const existingIndex =
     folderStack.findIndex(
       item => item.id === folderId
@@ -3888,7 +3856,7 @@ async function driveGetFileInfo(
     );
 
   const file =
-    await response.json();
+      response.data;
 
   const size =
     Number(file.size || 0);
@@ -4021,6 +3989,11 @@ function updateNetworkDiagnostics() {
       activePlayerIndex
     ];
 
+  if (driveWaiters.size || (activeSession && activeSession.error)) {
+    footer.className = 'network-diagnostics warning';
+    els.diagnosticText.textContent = driveWaiters.size ? 'Nhấn Kết nối lại để tiếp tục' : activeSession.error.message;
+    return;
+  }
   const activeStreaming =
     Boolean(
       activeSession &&
@@ -4042,9 +4015,59 @@ function updateNetworkDiagnostics() {
         );
 }
 
-function startStreamWatchdog() {}
-function stopStreamWatchdog() {}
-function cancelDiagnosticCandidate() {}
+function playerTime() { return Number(activeAudio().currentTime || 0); }
+function startStreamWatchdog() {
+  if (streamWatchdogTimer) return;
+  watchAt = Date.now();
+  streamWatchdogTimer = setInterval(checkPlaybackHealth, STREAM_WATCHDOG_INTERVAL_MS);
+}
+function stopStreamWatchdog() {
+  clearInterval(streamWatchdogTimer);
+  streamWatchdogTimer = null;
+}
+function checkPlaybackHealth() {
+  const player = activeAudio();
+  const session = playerStreamSessions[activePlayerIndex];
+  const now = Date.now();
+  if (!shouldBePlaying || !currentTrack || !player.src || player.ended ||
+      transitionInProgress || manualLoadController || !navigator.onLine || driveWaiters.size) {
+    watchAt = now;
+    return;
+  }
+  if (session && session.error && !session.error.chunkFailure && !session.pumping &&
+      !session.cancelled && session.mediaSource.readyState === 'open' && (session.repairs || 0) < 2) {
+    session.repairs = (session.repairs || 0) + 1;
+    streamRemainingTrack(session, session.loadedChunks, session.onProgress);
+    return;
+  }
+  if (Math.abs(playerTime() - watchPosition) > 0.05) {
+    watchPosition = playerTime();
+    watchAt = now;
+    watchAttempts = 0;
+    return;
+  }
+  if (now - watchAt < STREAM_STALL_THRESHOLD_MS) return;
+  watchAt = now;
+  if ((session && session.error && session.error.chunkFailure) || watchAttempts >= 2) {
+    const reason = session && session.error ? session.error.message : 'Phát nhạc bị gián đoạn.';
+    pausePlayback();
+    showToast(reason + ' Chọn lại bài để thử lại.', true);
+    if (els.autoNext.checked && audioItems.length > 1) playRelative(1);
+    return;
+  }
+  watchAttempts++;
+  if (watchAttempts === 2 && session) {
+    // Rebuild once with a complete Blob and seek to the last confirmed position.
+    const file = currentTrack;
+    savePosition(true);
+    clearStandby();
+    invalidateAndReleasePlayer(activePlayerIndex, true);
+    openAudio(file, { forceBlob: true });
+    return;
+  }
+  if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+  player.play().catch(() => {});
+}
 
 // tính năng lưu trữ offline
 let db = null;
@@ -4205,13 +4228,10 @@ async function loadDirectory(
   folderId,
   reset = false
 ) {
-  try {
-    await ensureGoogleDriveToken({ reason: 'load-directory' });
-  } catch (_) {
-    els.fileList.innerHTML =
-      '<li class="empty">Hãy kết nối Google Drive trước.</li>';
-    return;
-  }
+  if (directoryController) directoryController.abort();
+  const controller = new AbortController();
+  directoryController = controller;
+  const signal = controller.signal;
 
   folderId =
     folderId ||
@@ -4228,18 +4248,15 @@ async function loadDirectory(
       'list',
       folderId
         ? { folderId }
-        : {}
+        : {}, signal
     );
-
+    throwIfAborted(signal);
     currentItems =
       Array.isArray(data.files)
         ? data.files
         : [];
 
-    audioItems =
-      currentItems.filter(
-        item => !item.isFolder
-      );
+    const folderTracks = currentItems.filter(item => !item.isFolder);
 
     currentFolderId = data.folder.id;
     currentFolderName = data.folder.name;
@@ -4253,10 +4270,7 @@ async function loadDirectory(
             name: data.folder.name
           }];
 
-    activeIndex =
-      audioItems.findIndex(
-        item => item.id === activeFileId
-      );
+
 
     els.folderTitle.textContent =
       data.folder.name;
@@ -4269,22 +4283,26 @@ async function loadDirectory(
     els.search.value = '';
 
     els.playFolder.disabled =
-      currentItems.length === 0;
+      !folderTracks.length;
 
     els.playFolder.textContent =
-      audioItems.length
-        ? `Phát ${audioItems.length} bài`
+      folderTracks.length
+        ? `Phát ${folderTracks.length} bài`
         : 'Phát tất cả';
 
     renderList();
     updateButtons();
   } catch (error) {
+    if (signal.aborted) return;
     els.fileList.innerHTML =
       `<li class="empty">Không tải được thư mục:<br>${escapeHtml(error.message)}</li>`;
 
     showToast(error.message, true);
   } finally {
-    setLoading(false);
+    if (directoryController === controller) {
+      directoryController = null;
+      setLoading(false);
+    }
   }
 }
 
@@ -4333,7 +4351,8 @@ function renderList() {
     });
   }
 
-  els.fileList.replaceChildren(fragment);
+  els.fileList.textContent = '';
+  els.fileList.appendChild(fragment);
 }
 
 function createListItem(item, isBack) {
@@ -4382,27 +4401,21 @@ async function playAllCurrentFolder() {
     'Đang tạo danh sách...';
 
   try {
-    audioItems =
-      currentItems.filter(
-        item => !item.isFolder
-      );
-
-    if (!audioItems.length) {
-      throw new Error(
-        'Không tìm thấy file âm thanh trong thư mục.'
-      );
+    const first = currentItems.find(item => !item.isFolder);
+    if (first) {
+      await openAudio(first);
+      if (activeFileId === first.id && currentItems.includes(first)) {
+        audioItems = currentItems.filter(item => !item.isFolder);
+        activeIndex = 0;
+        updateButtons();
+      }
     }
-
-    activeIndex = 0;
-
-    els.playFolder.textContent =
-      `Phát ${audioItems.length} bài`;
-
-    await openAudio(audioItems[0]);
   } catch (error) {
     showToast(error.message, true);
   } finally {
-    els.playFolder.disabled = false;
+    const count = currentItems.filter(item => !item.isFolder).length;
+    els.playFolder.disabled = !count;
+    els.playFolder.textContent = count ? `Phát ${count} bài` : "Phát tất cả";
   }
 }
 async function getFileInfoCached(
@@ -4425,20 +4438,17 @@ async function getFileInfoCached(
     signal
   ).then(data => data.file);
 
-  fileInfoCache.set(file.id, promise);
-
-  try {
-    return await promise;
-  } catch (error) {
-    fileInfoCache.delete(file.id);
-    throw error;
-  }
+  // A cancelled preload should not poison the next selection of the same file.
+  const info = await promise;
+  throwIfAborted(signal);
+  fileInfoCache.set(file.id, info);
+  return info;
 }
 
 async function fetchTrackChunk(file, info, index, signal) {
   throwIfAborted(signal);
   const cachedBytes = await getChunkFromCache(file, info, index);
-  if (cachedBytes) return cachedBytes;
+  throwIfAborted(signal);
 
   const chunkSize = Number(info.chunkSize) || DRIVE_CHUNK_SIZE;
   const fileSize = Number(info.size || 0);
@@ -4447,15 +4457,27 @@ async function fetchTrackChunk(file, info, index, signal) {
   if (!file.id || !Number.isFinite(startByte) || !Number.isFinite(endByte) || startByte < 0 || endByte < startByte) {
     throw new Error('Phạm vi tải âm thanh không hợp lệ.');
   }
+  const expected = endByte - startByte + 1;
+  if (cachedBytes && cachedBytes.byteLength === expected) return cachedBytes;
   const response = await driveFetch(
     `${DRIVE_API_BASE}/files/${encodeURIComponent(file.id)}?alt=media&supportsAllDrives=true`,
     { method: 'GET', headers: { Range: `bytes=${startByte}-${endByte}` } },
     signal
   );
-  if (response.status !== 200 && response.status !== 206) throw new Error(`Máy chủ trả trạng thái ${response.status}.`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  let bytes = new Uint8Array(response.data);
   throwIfAborted(signal);
-  if (!bytes.byteLength) throw new Error(`Phần dữ liệu ${index + 1} rỗng.`);
+  if (response.status === 200 && bytes.length === fileSize) {
+    // The server ignored Range. Never append the entire file as one partial chunk.
+    if (expected !== fileSize) bytes = bytes.slice(startByte, endByte + 1);
+  } else if (response.status === 206) {
+    const range = response.headers.get('Content-Range');
+    if (range && range.toLowerCase() !== `bytes ${startByte}-${endByte}/${fileSize}`) {
+      throw new Error('Phạm vi dữ liệu Drive không khớp.');
+    }
+  } else {
+    throw new Error('Máy chủ không trả đúng phần dữ liệu yêu cầu.');
+  }
+  if (bytes.length !== expected) throw new RetryableRequestError('Dữ liệu tải về chưa đủ.');
   saveChunkToCache(file, info, index, bytes).catch(() => {});
   return bytes;
 }
@@ -4496,7 +4518,7 @@ async function downloadTrackBlob(
         return;
       }
 
-      parts[index] = await fetchTrackChunk(
+      parts[index] = await fetchTrackChunkResilient(
         file,
         info,
         index,
@@ -4551,6 +4573,7 @@ function stopPlayerStreamSession(index) {
   if (!session) return;
 
   session.cancelled = true;
+  if (session.detach) session.detach();
 
   if (session.controller) {
     try {
@@ -5409,49 +5432,21 @@ async function fetchTrackChunkResilient(
   index,
   signal
 ) {
-  let cycle = 0;
-
+  let retries = 0;
   while (true) {
     throwIfAborted(signal);
-
     try {
-      return await fetchTrackChunk(
-        file,
-        info,
-        index,
-        signal
-      );
+      return await fetchTrackChunk(file, info, index, signal);
     } catch (error) {
-      if (isAbortError(error)) {
+      if (isAbortError(error)) throw error;
+      if (!(error instanceof RetryableRequestError) || retries >= 5) {
+        error.chunkFailure = true;
         throw error;
       }
-
-      cycle++;
-
-      showRecoveryStatus(
-        navigator.onLine
-          ? `Tải nền bị gián đoạn • thử lại phần ${index + 1}/${info.totalChunks}`
-          : `Mất mạng • chờ tải tiếp phần ${index + 1}/${info.totalChunks}`
-      );
-
-      if (!navigator.onLine) {
-        await waitUntilOnline(signal);
-      }
-
-      await delay(
-        Math.min(
-          10000,
-          PROGRESSIVE_RETRY_DELAY_MS *
-            Math.pow(
-              1.45,
-              Math.min(
-                cycle - 1,
-                6
-              )
-            )
-        ),
-        signal
-      );
+      if (!navigator.onLine) { await waitUntilOnline(signal); continue; }
+      retries++;
+      showRecoveryStatus(`Tải lại phần ${index + 1}/${info.totalChunks} • lần ${retries}/5`);
+      await delay(Math.min(10000, PROGRESSIVE_RETRY_DELAY_MS * Math.pow(1.6, retries - 1)), signal);
     }
   }
 }
@@ -5461,6 +5456,10 @@ async function streamRemainingTrack(
   startIndex,
   onProgress
 ) {
+  if (session.pumping || session.cancelled) return;
+  session.pumping = true;
+  session.onProgress = onProgress;
+  session.error = null;
   let index = startIndex;
 
   try {
@@ -5605,18 +5604,14 @@ async function streamRemainingTrack(
       );
     }
   } catch (error) {
-    if (!isAbortError(error)) {
+    if (!isAbortError(error) && !session.cancelled) {
       session.error = error;
-
-      if (
-        session.playerIndex ===
-        activePlayerIndex
-      ) {
-        showRecoveryStatus(
-          'Luồng tải nền đang tự khôi phục...'
-        );
+      if (session.playerIndex === activePlayerIndex) {
+        showRecoveryStatus(error.chunkFailure ? error.message : 'Tải nền bị gián đoạn • đang kiểm tra bộ đệm');
       }
     }
+  } finally {
+    session.pumping = false;
   }
 }
 
@@ -5627,8 +5622,13 @@ async function prepareProgressivePlayer(
   controller,
   options = {}
 ) {
-  const signal =
-    controller.signal;
+  // A failed MediaSource must not abort the parent needed by Blob fallback.
+  const parent = controller.signal;
+  throwIfAborted(parent);
+  controller = new AbortController();
+  const cancel = () => controller.abort();
+  parent.addEventListener('abort', cancel, { once: true });
+  const signal = controller.signal;
 
   const ownerToken =
     options.ownerToken || 0;
@@ -5696,7 +5696,7 @@ async function prepareProgressivePlayer(
     player,
     playerIndex,
     controller,
-    signal,
+    signal, detach: () => parent.removeEventListener('abort', cancel),
     mediaSource,
     sourceBuffer,
     url,
@@ -5801,17 +5801,6 @@ async function prepareProgressivePlayer(
     ownerToken
   );
 
-  if (options.autoplay) {
-    try {
-      await player.play();
-    } catch (_) {
-      /*
-       * Một số trình duyệt yêu cầu thêm thao tác người dùng. openAudio sẽ
-       * gọi play() lần nữa sau khi cập nhật trạng thái điều khiển.
-       */
-    }
-  }
-
   throwIfPlayerOwnerLost(
     playerIndex,
     ownerToken
@@ -5889,7 +5878,7 @@ async function prepareTrackPlayer(
     ownerToken
   );
 
-  if (canUseProgressiveStreaming(info)) {
+  if (!options.forceBlob && canUseProgressiveStreaming(info)) {
     try {
       return await prepareProgressivePlayer(
         file,
@@ -5899,7 +5888,7 @@ async function prepareTrackPlayer(
         options
       );
     } catch (error) {
-      if (isAbortError(error)) {
+      if (isAbortError(error) || error.chunkFailure) {
         throw error;
       }
 
@@ -6280,6 +6269,14 @@ function updateCurrentTrackUi(
   file,
   info = null
 ) {
+  // Commit the queue only after the selected track starts successfully.
+  if (currentItems.includes(file) && !audioItems.includes(file)) {
+    audioItems = currentItems.filter(item => !item.isFolder);
+  }
+  tvLastProgressAt = watchAt = Date.now();
+  tvLastProgressTime = watchPosition = playerTime();
+  watchAttempts = 0;
+  blockedNextId = '';
   currentTrack = file;
   activeFileId = file.id;
 
@@ -6324,6 +6321,7 @@ function updateCurrentTrackUi(
 async function openAudioTvSingle(file, options = {}) {
   if (!file || !file.id) return;
   const autoplay = options.autoplay !== false;
+  savePosition(true);
   shouldBePlaying = autoplay;
   const requestToken = ++loadToken;
 
@@ -6349,12 +6347,8 @@ async function openAudioTvSingle(file, options = {}) {
     playerObjectUrls[1] = '';
   }
 
-  const ownerToken = claimPlayer(0);
-  try { player.pause(); } catch (_) {}
   releasePlayer(0, true);
-  activePlayerIndex = 0;
-  claimPlayer(0);
-  playerOwnerTokens[0] = ownerToken;
+  const ownerToken = claimPlayer(0);
 
   resetTimeDisplay();
   els.trackTitle.textContent = file.name;
@@ -6365,13 +6359,12 @@ async function openAudioTvSingle(file, options = {}) {
   try {
     const info = await getFileInfoCached(file, signal);
     const prepared = await prepareTrackPlayer(file, info, 0, controller, {
-      concurrency: DOWNLOAD_CONCURRENCY,
+      forceBlob: options.forceBlob, concurrency: DOWNLOAD_CONCURRENCY,
       ownerToken,
-      autoplay: false,
       onProgress: (completed, total, fileInfo, background) => {
         if (requestToken !== loadToken || signal.aborted) return;
         const percent = Math.round(completed / Math.max(1, total) * 100);
-        setLoading(true, background ? `Đang phát • tải nền ${percent}%` : `Đang chuẩn bị ${percent}%`, percent);
+        setLoading(percent < 100, background ? `Đang phát • tải nền ${percent}%` : `Đang chuẩn bị ${percent}%`, percent);
       }
     });
 
@@ -6386,8 +6379,7 @@ async function openAudioTvSingle(file, options = {}) {
 
     if (autoplay) {
       setPlayerOutputLevel(0, getUserVolume());
-      await player.play();
-      await waitForPlaybackStart(player, signal);
+      await playAndConfirm(player, signal);
       requestScreenWakeLock();
     }
 
@@ -6398,6 +6390,19 @@ async function openAudioTvSingle(file, options = {}) {
     startPlaybackUiTicker();
     updateNetworkDiagnostics();
   } catch (error) {
+    if (requestToken !== loadToken || signal.aborted) return;
+    if (options.auto && error.status === 404) {
+      releasePlayer(0, true);
+      setLoading(false);
+      return 'missing';
+    }
+    if (activeFileId !== file.id || !player.src) {
+      releasePlayer(0, true);
+      activeFileId = '';
+      currentTrack = null;
+      els.trackSub.textContent = 'Không phát được bài này. Hãy chọn bài khác.';
+    }
+    player.pause();
     if (!isAbortError(error)) showToast('Không thể phát bài hát: ' + error.message, true);
     setLoading(false);
     els.play.disabled = !player.src;
@@ -6425,7 +6430,7 @@ async function openAudio(
    * Không đổi tiêu đề trước khi player mới đã bắt đầu và player cũ đã tắt.
    */
   if (
-    file.id === activeFileId &&
+    !options.forceBlob && !(playerStreamSessions[activePlayerIndex] && playerStreamSessions[activePlayerIndex].error) && file.id === activeFileId &&
     activeAudio().src &&
     !transitionInProgress
   ) {
@@ -6434,7 +6439,7 @@ async function openAudio(
         activePlayerIndex,
         getUserVolume()
       );
-      await activeAudio().play();
+      await resumePlayback();
     }
 
     return;
@@ -6445,7 +6450,7 @@ async function openAudio(
    * chuyển đổi có xác nhận playback và khóa owner.
    */
   if (
-    !transitionInProgress &&
+    !options.forceBlob && !transitionInProgress &&
     standbyState.ready &&
     standbyState.track &&
     standbyState.track.id === file.id
@@ -6458,7 +6463,7 @@ async function openAudio(
         true
       );
 
-    if (activated) {
+    if (activated || !shouldBePlaying) {
       return;
     }
   }
@@ -6532,7 +6537,7 @@ async function openAudio(
       file.name;
 
     els.trackSub.textContent =
-      'Đang lấy 256 KB đầu để phát ngay...';
+      'Đang chuẩn bị phát nhạc...';
 
     els.play.disabled = true;
   }
@@ -6558,6 +6563,7 @@ async function openAudio(
         targetIndex,
         controller,
         {
+          forceBlob: options.forceBlob,
           concurrency:
             hasCurrentAudio
               ? PRELOAD_CONCURRENCY
@@ -6566,9 +6572,6 @@ async function openAudio(
           ownerToken:
             targetOwner,
 
-          autoplay:
-            autoplay &&
-            !hasCurrentAudio,
 
           onProgress:
             (
@@ -6707,14 +6710,8 @@ async function openAudio(
       );
 
       if (autoplay) {
-        if (targetPlayer.paused) {
-          await targetPlayer.play();
-        }
-
-        await waitForPlaybackStart(
-          targetPlayer,
-          signal
-        );
+        setPlayerOutputLevel(targetIndex, getUserVolume());
+        await playAndConfirm(targetPlayer, signal);
       }
 
       if (
@@ -6851,13 +6848,26 @@ function getRelativeTrack(step) {
   return audioItems[index];
 }
 
+// Remove missing entries only from the active queue. Each skip shrinks the queue.
+function skipMissingTrack(file) {
+  const before = audioItems.length;
+  audioItems = audioItems.filter(item => item.id !== file.id);
+  activeIndex = audioItems.findIndex(item => item.id === activeFileId);
+  updateButtons();
+  if (audioItems.length === before) return;
+  showToast('Bỏ qua bài không còn trên Drive: ' + file.name, true);
+  if (TV_SINGLE_AUDIO_MODE || !els.autoNext.checked || audioItems.length < 2) return;
+  if (activeAudio().ended) startSeamlessNext();
+  else scheduleNextPreload();
+}
+
 async function prepareNextTrack(
   force = false
 ) {
   if (TV_SINGLE_AUDIO_MODE) return;
   if (
     !els.autoNext.checked ||
-    transitionInProgress ||
+    manualLoadController || transitionInProgress ||
     audioItems.length < 2 ||
     activeIndex < 0
   ) {
@@ -6867,7 +6877,7 @@ async function prepareNextTrack(
   const nextTrack =
     getRelativeTrack(1);
 
-  if (!nextTrack) return;
+  if (!nextTrack || nextTrack.id === blockedNextId) return;
 
   if (
     standbyState.track &&
@@ -7015,14 +7025,15 @@ async function prepareNextTrack(
       getEffectiveDuration(active);
 
     if (
-      active.ended ||
+      active.ended || (!active.paused && shouldBePlaying &&
+      (!playerStreamSessions[activePlayerIndex] || playerStreamSessions[activePlayerIndex].completed) &&
       (
         duration > 0 &&
         duration -
           active.currentTime <=
           CROSSFADE_TRIGGER_SECONDS
       )
-    ) {
+    )) {
       startSeamlessNext();
     }
   } catch (error) {
@@ -7044,9 +7055,10 @@ async function prepareNextTrack(
       return;
     }
 
-    showMode(
-      'Chưa thể nạp bài kế tiếp • sẽ tự thử lại'
-    );
+    if (standbyState.token !== token) return;
+    if (error.status === 404) { skipMissingTrack(nextTrack); return; }
+    blockedNextId = nextTrack.id;
+    showMode('Không nạp được bài kế tiếp. Nhấn Tiếp để thử lại.');
 
     updateNetworkDiagnostics();
   }
@@ -7114,6 +7126,7 @@ async function activateStandby(
   try {
     applyPlayerPreferences(newPlayer);
     newPlayer.currentTime = 0;
+    if (manualSelection) restoreTrackPosition(track, newPlayer);
 
     setPlayerOutputLevel(
       newIndex,
@@ -7121,18 +7134,7 @@ async function activateStandby(
     );
 
     if (autoplay) {
-      await newPlayer.play();
-
-      /*
-       * play() resolve chưa luôn đồng nghĩa đã có frame âm thanh. Chờ
-       * playing/currentTime để không đổi tiêu đề trong khi bài cũ còn kêu.
-       */
-      await waitForPlaybackStart(
-        newPlayer,
-        pending.controller
-          ? pending.controller.signal
-          : undefined
-      );
+      await playAndConfirm(newPlayer, pending.controller && pending.controller.signal);
     }
 
     if (
@@ -7214,7 +7216,7 @@ async function activateStandby(
     setPlayerOutputLevel(
       newIndex,
       autoplay
-        ? baseVolume
+        ? getUserVolume()
         : 0
     );
 
@@ -7268,24 +7270,19 @@ async function activateStandby(
      * Player mới chỉ được dọn nếu owner token vẫn còn thuộc lần này.
      */
     if (
-      oldIndex === activePlayerIndex &&
+      localTransitionToken === transitionToken && oldIndex === activePlayerIndex &&
       oldPlayer.src &&
       !oldPlayer.ended
     ) {
       setPlayerOutputLevel(
         oldIndex,
-        baseVolume
+        getUserVolume()
       );
     }
-
-    setPlayerOutputLevel(
-      newIndex,
-      0
-    );
-
-    try {
-      newPlayer.pause();
-    } catch (_) {}
+    if (isPlayerOwner(newIndex, ownerToken)) {
+      setPlayerOutputLevel(newIndex, 0);
+      try { newPlayer.pause(); } catch (_) {}
+    }
 
     releasePlayerIfOwned(
       newIndex,
@@ -7498,7 +7495,7 @@ function crossfadePlayers(
 
 async function startSeamlessNext() {
   if (
-    transitionInProgress ||
+    manualLoadController || audioItems.length < 2 || transitionInProgress ||
     !els.autoNext.checked
   ) {
     return;
@@ -7514,7 +7511,19 @@ async function startSeamlessNext() {
     tvAutoNextGuard = true;
     try {
       clearSavedTrackPosition(activeFileId);
-      await openAudioTvSingle(nextTrack, { autoplay: true });
+      let candidate = nextTrack;
+      while (candidate && els.autoNext.checked) {
+        const result = await openAudioTvSingle(candidate, { autoplay: true, auto: true });
+        if (result !== 'missing') break;
+        skipMissingTrack(candidate);
+        candidate = audioItems.length > 1 ? getRelativeTrack(1) : null;
+        if (!candidate) {
+          els.trackTitle.textContent = 'Đã hết danh sách phát';
+          els.trackSub.textContent = '';
+          els.play.disabled = true;
+          releaseScreenWakeLock();
+        }
+      }
     } finally {
       window.setTimeout(() => { tvAutoNextGuard = false; }, 350);
     }
@@ -7538,29 +7547,41 @@ async function startSeamlessNext() {
   await prepareNextTrack(true);
 }
 
-function togglePlay() {
-  const player = activeAudio();
-
-  if (!player.src) return;
-
-  if (player.paused) {
-    shouldBePlaying = true;
-
-    player.play().catch(error => {
-      showToast(error.message, true);
-    });
-
-    els.play.textContent = '⏸';
-    els.visualizerWrap.classList.add('playing');
-    startPlaybackUiTicker();
-    if (IS_TV_DEVICE) requestScreenWakeLock();
-  } else {
-    shouldBePlaying = false;
-    player.pause();
-    if (IS_TV_DEVICE) releaseScreenWakeLock();
-    els.play.textContent = '▶';
-    els.visualizerWrap.classList.remove('playing');
+function pausePlayback() {
+  shouldBePlaying = false;
+  if (transitionInProgress || manualLoadController) {
+    ++loadToken;
+    if (manualLoadController) manualLoadController.abort();
+    manualLoadController = null;
+    cancelTransitionKeepCurrent();
+    clearStandby();
+    setLoading(false);
   }
+  activeAudio().pause();
+  savePosition(true);
+  stopPlaybackUiTicker();
+  stopStreamWatchdog();
+  if (IS_TV_DEVICE) releaseScreenWakeLock();
+  els.play.textContent = '▶';
+  els.visualizerWrap.classList.remove('playing');
+  updateMediaSessionPlaybackState();
+}
+async function resumePlayback() {
+  const player = activeAudio();
+  if (!player.src) return;
+  const token = loadToken;
+  try {
+    setPlayerOutputLevel(activePlayerIndex, getUserVolume());
+    await playAndConfirm(player);
+  } catch (error) {
+    if (token !== loadToken || player !== activeAudio() || isAbortError(error)) return;
+    pausePlayback();
+    showToast('Không thể phát nhạc. ' + error.message, true);
+  }
+}
+function togglePlay() {
+  if (transitionInProgress || !activeAudio().paused) pausePlayback();
+  else resumePlayback();
 }
 
 async function playRelative(step) {
@@ -7667,14 +7688,14 @@ function restorePreferences() {
 function initializeMediaSession() {
   if (!('mediaSession' in navigator)) return;
   const set = (action, handler) => { try { navigator.mediaSession.setActionHandler(action, handler); } catch (_) {} };
-  set('play', async () => { await ensureAudioEffects().catch(() => {}); shouldBePlaying = true; await activeAudio().play().catch(() => {}); });
-  set('pause', () => { shouldBePlaying = false; activeAudio().pause(); });
+  set('play', async () => { await ensureAudioEffects().catch(() => {}); resumePlayback(); });
+  set('pause', pausePlayback);
   set('previoustrack', () => playRelative(-1));
   set('nexttrack', () => playRelative(1));
   set('seekbackward', details => seekRelative(-Number(details && details.seekOffset || 10)));
   set('seekforward', details => seekRelative(Number(details && details.seekOffset || 10)));
-  set('seekto', details => { if (!details || !Number.isFinite(details.seekTime)) return; try { activeAudio().currentTime = details.seekTime; syncPlaybackUi(); } catch (_) {} });
-  set('stop', () => { shouldBePlaying = false; activeAudio().pause(); try { activeAudio().currentTime = 0; } catch (_) {} syncPlaybackUi(); });
+  set('seekto', details => { if (details) seekToTime(details.seekTime); });
+  set('stop', () => { pausePlayback(); seekToTime(0); clearSavedTrackPosition(activeFileId); });
 }
 function updateMediaSessionMetadata(track, info = {}) {
   if (!('mediaSession' in navigator) || !window.MediaMetadata || !track) return;
@@ -7706,7 +7727,7 @@ function configurePlayers() {
     player.addEventListener('durationchange', () => { if (index === activePlayerIndex) { updateMetadata(); updateMediaSessionPosition(); } });
     player.addEventListener('timeupdate', () => { if (index === activePlayerIndex) syncPlaybackUi(); });
     player.addEventListener('play', () => {
-      if (index !== activePlayerIndex) return;
+      if (index !== activePlayerIndex || player.paused) return;
       shouldBePlaying = true;
       els.play.textContent = '⏸';
       els.visualizerWrap.classList.add('playing');
@@ -7716,13 +7737,15 @@ function configurePlayers() {
       updateMediaSessionPosition();
     });
     player.addEventListener('playing', () => {
-      if (index !== activePlayerIndex) return;
+      if (index !== activePlayerIndex || player.paused) return;
       els.loading.hidden = true;
       updateMediaSessionPlaybackState();
       updateNetworkDiagnostics();
     });
     player.addEventListener('pause', () => {
-      if (index !== activePlayerIndex || transitionInProgress) return;
+      if (index !== activePlayerIndex || transitionInProgress || !player.paused) return;
+      stopPlaybackUiTicker();
+      stopStreamWatchdog();
       els.play.textContent = '▶';
       els.visualizerWrap.classList.remove('playing');
       if (IS_TV_DEVICE && !shouldBePlaying) releaseScreenWakeLock();
@@ -7731,13 +7754,13 @@ function configurePlayers() {
     });
     player.addEventListener('ratechange', () => { if (index === activePlayerIndex) updateMediaSessionPosition(); });
     player.addEventListener('ended', () => {
-      if (index !== activePlayerIndex || transitionInProgress) return;
+      if (index !== activePlayerIndex || transitionInProgress || !player.ended) return;
       clearSavedTrackPosition(activeFileId);
-      if (els.autoNext.checked) startSeamlessNext();
-      else { shouldBePlaying = false; els.play.textContent = '▶'; els.visualizerWrap.classList.remove('playing'); updateMediaSessionPlaybackState(); }
+      if (els.autoNext.checked && audioItems.length > 1) startSeamlessNext();
+      else { shouldBePlaying = false; if (IS_TV_DEVICE) releaseScreenWakeLock(); els.play.textContent = '▶'; els.visualizerWrap.classList.remove('playing'); updateMediaSessionPlaybackState(); }
     });
     player.addEventListener('waiting', () => {
-      if (index === activePlayerIndex && shouldBePlaying) { els.loading.hidden = false; els.loading.textContent = 'Đang nạp thêm dữ liệu âm thanh...'; }
+      if (index === activePlayerIndex && shouldBePlaying && !player.paused) { els.loading.hidden = false; els.loading.textContent = 'Đang nạp thêm dữ liệu âm thanh...'; }
     });
     player.addEventListener('canplay', () => { if (index === activePlayerIndex) els.loading.hidden = true; });
     player.addEventListener('error', () => {
@@ -7788,7 +7811,7 @@ function updateMetadata() {
 function monitorSeamlessTransition() {
   if (
     !els.autoNext.checked ||
-    transitionInProgress ||
+    manualLoadController || transitionInProgress ||
     audioItems.length < 2 ||
     activeIndex < 0
   ) {
@@ -7817,22 +7840,15 @@ function monitorSeamlessTransition() {
   const currentTime = Number(player.currentTime || 0);
   const remaining = duration - currentTime;
 
+  const stream = playerStreamSessions[activePlayerIndex];
   if (TV_SINGLE_AUDIO_MODE) {
     const now = Date.now();
-    if (currentTime > tvLastProgressTime + 0.08) {
+    if (Math.abs(currentTime - tvLastProgressTime) > 0.08 || player.seeking) {
       tvLastProgressTime = currentTime;
       tvLastProgressAt = now;
     }
-
-    /*
-     * webOS đôi khi không phát sự kiện ended ổn định. Chuyển bài dự phòng khi
-     * đã sát cuối hoặc khi media đứng ở cuối quá lâu.
-     */
-    const nearEnd = remaining <= 0.45;
-    const stalledAtEnd = remaining <= 1.2 && tvLastProgressAt && now - tvLastProgressAt > 1800;
-    if ((nearEnd || stalledAtEnd) && !tvAutoNextGuard) {
-      startSeamlessNext();
-    }
+    if ((!stream || stream.completed) && remaining <= 0.25 && remaining >= 0 &&
+        now - tvLastProgressAt > 1800 && !tvAutoNextGuard) startSeamlessNext();
     return;
   }
 
@@ -7848,7 +7864,7 @@ function monitorSeamlessTransition() {
   if (
     remaining <=
       CROSSFADE_TRIGGER_SECONDS &&
-    standbyState.ready
+    standbyState.ready && (!stream || stream.completed)
   ) {
     startSeamlessNext();
   }
@@ -7879,6 +7895,8 @@ function stopTransitionMonitor() {
 }
 
 function startPlaybackUiTicker() {
+  if (activeAudio().paused) return;
+  startStreamWatchdog();
   startTransitionMonitor();
 
   if (playbackUiTimer) return;
@@ -7924,10 +7942,10 @@ function pruneSavedPositions() {
   } catch (_) {}
 }
 
-function savePosition() {
-  if (!activeFileId || !activeAudio().src) return;
-  const second = Math.floor(activeAudio().currentTime || 0);
-  if (second < 1 || second === lastSavedSecond || second % 5 !== 0) return;
+function savePosition(force = false) {
+  if (!activeFileId || !activeAudio().src || activeAudio().ended || manualLoadController) return;
+  const second = Math.floor(playerTime());
+  if (second < 1 || (!force && (second === lastSavedSecond || second % 5 !== 0))) return;
   lastSavedSecond = second;
   try {
     localStorage.setItem(`audio_position_${activeFileId}`, String(second));
@@ -7939,12 +7957,8 @@ function restoreTrackPosition(
   file,
   player
 ) {
-  const saved =
-    Number(
-      localStorage.getItem(
-        `audio_position_${file.id}`
-      ) || 0
-    );
+  let saved = 0;
+  try { saved = Number(localStorage.getItem(`audio_position_${file.id}`) || 0); } catch (_) {}
 
   const duration =
     getEffectiveDuration(player);
@@ -7954,9 +7968,9 @@ function restoreTrackPosition(
     duration > 0 &&
     saved < duration - 8
   ) {
-    try {
-      player.currentTime = saved;
-    } catch (_) {}
+    if (canSeekTo(player, saved)) {
+      try { player.currentTime = saved; } catch (_) {}
+    } else showToast('Vị trí đã lưu chưa được tải. Phát từ đầu.');
   }
 }
 
@@ -8042,20 +8056,20 @@ function cancelActiveSession() {
 
 function updateButtons() {
   const enabled =
-    audioItems.length > 0;
+    audioItems.length > 1 && activeIndex >= 0;
 
   els.prev.disabled = !enabled;
   els.next.disabled = !enabled;
 }
 
 function cleanupEverything() {
-  savePosition();
+  savePosition(true);
   document.removeEventListener('keydown', handleGlobalKeyboard);
   document.removeEventListener('visibilitychange', handleDocumentVisibility);
   stopPlaybackUiTicker();
   stopStreamWatchdog();
   stopConnectionDiagnostics();
-  cancelDiagnosticCandidate();
+
   stopVisualizer();
   clearStandby();
   cancelActiveSession();
