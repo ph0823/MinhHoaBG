@@ -597,6 +597,10 @@
       user-select: none;
     }
 
+    .canvas-wrapper.can-pan-x {
+      touch-action: pan-x pan-y pinch-zoom;
+    }
+
     .page-flip-layer {
       position: absolute;
       inset: 0;
@@ -987,7 +991,8 @@
 
     .toast-region {
       position: fixed;
-      top: calc(var(--header-height) + var(--safe-top) + 12px);
+      /* Đặt ở góc dưới để không che thanh công cụ. */
+      bottom: calc(10px + var(--safe-bottom));
       right: calc(14px + var(--safe-right));
 
       width: min(390px, calc(100% - 28px));
@@ -1038,7 +1043,7 @@
     @keyframes toast-in {
       from {
         opacity: 0;
-        transform: translateY(-8px);
+        transform: translateY(8px);
       }
 
       to {
@@ -1292,10 +1297,6 @@
 
       body.height-focus-mode #pdf-canvas {
         box-shadow: none;
-      }
-
-      body.height-focus-mode .toast-region {
-        top: calc(58px + var(--safe-top));
       }
     }
 
@@ -2050,7 +2051,10 @@
       EPUB_LOCATION_BREAK: 1600,
 
       TXT_PAGE_BYTES: 24 * 1024,
-      TXT_RANGE_GUARD_BYTES: 4,
+      // Vùng tìm điểm ngắt câu/đoạn ở ranh giới hai trang TXT.
+      TXT_BREAK_WINDOW_BYTES: 4096,
+      // iOS/iPadOS không vẽ được canvas lớn hơn khoảng 16,7 triệu điểm ảnh.
+      MAX_CANVAS_PIXELS: 16000000,
       TXT_CACHE_PAGES: 12,
       TXT_PREFETCH_AHEAD: 2,
 
@@ -2087,6 +2091,10 @@
       ],
 
       activeFileId: null,
+      // Tăng mỗi lần mở/đóng tài liệu; tác vụ mang số cũ phải tự dừng.
+      viewerToken: 0,
+      folderToken: 0,
+      folderLoading: false,
       activeFileName: "",
       activeMimeType: "",
       viewerType: "",
@@ -2107,6 +2115,10 @@
       epubCacheDbPromise: null,
       epubRenderedOnce: false,
 
+      pdfFileId: "",
+      epubFileId: "",
+
+      txtEncoding: "utf-8",
       txtFileSize: 0,
       txtPage: 1,
       txtPageCount: 0,
@@ -2119,6 +2131,8 @@
       pageNum: 1,
       pageRendering: false,
       pendingPageNum: null,
+      pendingPageOptions: null,
+      renderingPageNum: null,
 
       fitMode: "width",
       customZoom: 1,
@@ -2129,6 +2143,7 @@
       touchStartY: 0,
       touchStartTime: 0,
       touchTracking: false,
+      tapStart: null,
 
       resizeTimer: null,
       focusControlsTimer: null
@@ -2266,6 +2281,21 @@
         document.getElementById("toast-region")
     };
 
+    /*
+     * localStorage có thể bị chặn hoặc đầy. Khi đó ứng dụng vẫn phải
+     * đọc được sách, chỉ là không ghi nhớ thiết lập.
+     */
+    const storage = {
+      get(key) {
+        try { return localStorage.getItem(key); }
+        catch { return null; }
+      },
+      set(key, value) {
+        try { localStorage.setItem(key, value); }
+        catch (error) { console.warn("Không thể lưu thiết lập:", error); }
+      }
+    };
+
     const canvasContext = dom.pdfCanvas.getContext(
       "2d",
       {
@@ -2283,7 +2313,7 @@
       bindEvents();
 
       const savedPageEffect =
-        localStorage.getItem(
+        storage.get(
           "docPdfPageEffect"
         );
 
@@ -2514,6 +2544,8 @@
         { passive: true }
       );
 
+      dom.pdfContainer.addEventListener("pointerdown", handleTapStart);
+
       dom.pdfContainer.addEventListener(
         "pointerup",
         handlePdfTapNavigation
@@ -2534,6 +2566,8 @@
         handlePdfTouchEnd,
         { passive: true }
       );
+      dom.txtContainer.addEventListener("pointerdown", handleTapStart);
+
       dom.txtContainer.addEventListener(
         "pointerup",
         handlePdfTapNavigation
@@ -2661,13 +2695,7 @@
         "success"
       );
 
-      state.folderStack = [
-        {
-          id: CONFIG.ROOT_FOLDER_ID,
-          name: "Thư mục gốc"
-        }
-      ];
-
+      // Giữ nguyên thư mục đang mở khi kết nối lại sau khi hết phiên.
       await loadCurrentFolder();
     }
 
@@ -2693,6 +2721,8 @@
         );
       }
 
+      state.folderToken++;
+      state.folderLoading = false;
       clearGoogleSession();
 
       state.accessToken = null;
@@ -2827,17 +2857,19 @@
         state.tokenExpiresAt - 30000;
     }
 
+    function expireGoogleSession() {
+      clearGoogleSession();
+      state.accessToken = null;
+      state.tokenExpiresAt = 0;
+      updateAuthUI(false);
+    }
+
     function requireValidToken() {
       if (isTokenLikelyValid()) {
         return true;
       }
 
-      clearGoogleSession();
-
-      state.accessToken = null;
-      state.tokenExpiresAt = 0;
-
-      updateAuthUI(false);
+      expireGoogleSession();
 
       showToast(
         "Phiên Google Drive đã hết hạn. Hãy kết nối lại.",
@@ -2877,41 +2909,56 @@
         }
       );
 
-      if (
-        response.status === 401 ||
-        response.status === 403
-      ) {
-        clearGoogleSession();
-
-        state.accessToken = null;
-        state.tokenExpiresAt = 0;
-
-        updateAuthUI(false);
-
+      if (response.status === 401) {
+        expireGoogleSession();
         throw new Error("TOKEN_EXPIRED");
       }
 
       if (!response.ok) {
-        let detail = "";
+        let apiError = null;
 
         try {
-          const errorData = await response.json();
-
-          detail =
-            errorData?.error?.message || "";
+          apiError = (await response.json())?.error || null;
         } catch {
-          detail = await response
-            .text()
-            .catch(() => "");
+          // Phản hồi lỗi không phải JSON.
         }
 
-        throw new Error(
-          detail ||
-          `Google Drive trả về HTTP ${response.status}.`
-        );
+        throw createDriveError(response.status, apiError);
       }
 
       return response;
+    }
+
+    /*
+     * 403 không có nghĩa là hết phiên: có thể chỉ một file bị cấm tải,
+     * hoặc Drive đang giới hạn tần suất. Không đăng xuất người dùng.
+     */
+    function createDriveError(status, apiError = null) {
+      const reason = String(apiError?.errors?.[0]?.reason || "");
+      let message = apiError?.message || `Google Drive trả về HTTP ${status}.`;
+
+      if (status === 429 || /ratelimit|quota/i.test(reason)) {
+        message = "Google Drive đang giới hạn lượt truy cập. Hãy thử lại sau ít phút.";
+      } else if (/cannotDownload/i.test(reason)) {
+        message = "Chủ sở hữu không cho phép tải file này.";
+      } else if (status === 403) {
+        message = "Bạn không có quyền truy cập nội dung này trên Google Drive.";
+      } else if (status === 404) {
+        message = "Không tìm thấy file. File có thể đã bị xóa hoặc chưa được chia sẻ.";
+      }
+
+      const error = new Error(message);
+      error.name = "DriveError";
+      error.status = status;
+      return error;
+    }
+
+    function getFriendlyError(error, fallback) {
+      if (error?.message?.includes("TOKEN_EXPIRED")) {
+        return "Phiên Google Drive đã hết hạn. Hãy kết nối lại.";
+      }
+
+      return error?.name === "DriveError" ? error.message : fallback;
     }
 
     async function loadCurrentFolder() {
@@ -2930,6 +2977,12 @@
       if (!requireValidToken()) {
         return;
       }
+
+      const folderToken = ++state.folderToken;
+
+      state.folderLoading = true;
+      state.files = [];
+      state.filteredFiles = [];
 
       dom.fileSearch.value = "";
 
@@ -3005,11 +3058,12 @@
           const url =
             `${CONFIG.DRIVE_API_BASE}/files?${params.toString()}`;
 
-          console.log("Đang tải thư mục:", folderName);
-          console.log("Drive query:", query);
 
           const response = await driveFetch(url);
           const data = await response.json();
+
+          // Người dùng đã chuyển sang thư mục khác.
+          if (folderToken !== state.folderToken) return;
 
           if (Array.isArray(data.files)) {
             allFiles.push(...data.files);
@@ -3026,10 +3080,15 @@
         allFiles.sort(compareDriveFiles);
 
         state.files = allFiles;
-        state.filteredFiles = [...allFiles];
+        state.folderLoading = false;
 
-        renderFileList(state.filteredFiles);
+        // Giữ bộ lọc nếu người dùng đã gõ tìm kiếm trong lúc tải.
+        applyFileFilter();
       } catch (error) {
+        if (folderToken !== state.folderToken) return;
+
+        state.folderLoading = false;
+
         console.error(
           "Lỗi tải danh sách Drive:",
           error
@@ -3355,6 +3414,8 @@
     }
 
     function applyFileFilter() {
+      if (state.folderLoading) return;
+
       const keyword =
         normalizeSearchText(
           dom.fileSearch.value
@@ -3398,12 +3459,7 @@
       dom.fileSearch.value = "";
       dom.fileSearch.focus();
 
-      state.filteredFiles =
-        [...state.files];
-
-      renderFileList(
-        state.filteredFiles
-      );
+      applyFileFilter();
     }
 
     /* =====================================================
@@ -3520,6 +3576,8 @@
         return;
       }
 
+      const viewerToken = ++state.viewerToken;
+
       state.activeFileId =
         file.id;
 
@@ -3539,17 +3597,17 @@
         file.mimeType ===
         "application/pdf"
       ) {
-        await openPdf(file);
+        await openPdf(file, viewerToken);
         return;
       }
 
       if (isEpubFile(file)) {
-        await openEpub(file);
+        await openEpub(file, viewerToken);
         return;
       }
 
       if (isTxtFile(file)) {
-        await openTxt(file);
+        await openTxt(file, viewerToken);
         return;
       }
 
@@ -3564,12 +3622,15 @@
        10. PDF
        ===================================================== */
 
-    async function openPdf(file) {
+    async function openPdf(file, viewerToken = ++state.viewerToken) {
+      const isStale = () => viewerToken !== state.viewerToken;
+
       if (!requireValidToken()) {
         return;
       }
 
       await cleanupEpub();
+      if (isStale()) return;
       cleanupTxt();
       state.viewerType = "pdf";
 
@@ -3620,14 +3681,17 @@
 
       try {
         await cleanupPdfDocument();
+        if (isStale()) return;
 
         const mediaUrl =
           `${CONFIG.DRIVE_API_BASE}/files/` +
           `${encodeURIComponent(file.id)}` +
           "?alt=media";
 
-        state.pdfLoadingTask =
+        const loadingTask =
           pdfjsLib.getDocument({
+            // Chặn CVE-2024-4367: không cho font trong PDF sinh mã JavaScript.
+            isEvalSupported: false,
             url: mediaUrl,
 
             httpHeaders: {
@@ -3645,11 +3709,28 @@
               1024 * 1024
           });
 
-        state.pdfLoadingTask.onProgress =
-          handlePdfProgress;
+        state.pdfLoadingTask = loadingTask;
 
-        state.pdfDoc =
-          await state.pdfLoadingTask.promise;
+        loadingTask.onProgress = progress => {
+          if (!isStale()) handlePdfProgress(progress);
+        };
+
+        const pdfDocument = await loadingTask.promise;
+
+        if (isStale()) {
+          loadingTask.destroy().catch(() => {});
+          return;
+        }
+
+        state.pdfDoc = pdfDocument;
+        state.pdfFileId = file.id;
+        updateHeightFocusMode(true);
+
+        const savedPage = clamp(
+          Math.floor(Number(storage.get(`docPdfPage:${file.id}`)) || 1),
+          1,
+          pdfDocument.numPages
+        );
 
         dom.pageCount.textContent =
           String(state.pdfDoc.numPages);
@@ -3658,17 +3739,19 @@
           enabled: true,
           label: "Trang",
           max: state.pdfDoc.numPages,
-          value: 1
+          value: savedPage
         });
 
-        state.pageNum = 1;
+        state.pageNum = savedPage;
 
-        await renderPage(
+        const rendered = await renderPage(
           state.pageNum,
           {
             resetScroll: true
           }
         );
+
+        if (isStale() || !rendered) return;
 
         showToast(
           `Đã mở “${file.name}”.`,
@@ -3684,6 +3767,9 @@
           showSwipeHintOnce();
         }
       } catch (error) {
+        // Lỗi của file cũ không được làm hỏng file đang mở.
+        if (isStale()) return;
+
         hideLoading();
 
         console.error(
@@ -3707,9 +3793,25 @@
             "error",
             6500
           );
-        } else {
+  } else {
+          let cause = error;
+
+          // PDF.js tự gọi mạng nên cần đổi mã HTTP sang lỗi của ứng dụng.
+          if (error?.status === 401) {
+            expireGoogleSession();
+            cause = new Error("TOKEN_EXPIRED");
+          } else if (
+            error?.name === "UnexpectedResponseException" ||
+            error?.name === "MissingPDFException"
+          ) {
+            cause = createDriveError(error.status || 404);
+          }
+
           showToast(
-            "Không thể tải PDF. Phiên đăng nhập có thể đã hết hạn hoặc file không cho phép truy cập.",
+            getFriendlyError(
+              cause,
+              "Không thể mở PDF. File có thể bị lỗi hoặc kết nối mạng bị gián đoạn."
+            ),
             "error",
             7000
           );
@@ -3727,12 +3829,16 @@
        TXT - TẢI NHANH THEO BYTE RANGE
        ===================================================== */
 
-    async function openTxt(file) {
+    async function openTxt(file, viewerToken = ++state.viewerToken) {
       if (!requireValidToken() || !file?.id) return;
 
       await cleanupPdfDocument();
+      if (viewerToken !== state.viewerToken) return;
+
       cleanupPdfOnly();
       await cleanupEpub();
+      if (viewerToken !== state.viewerToken) return;
+
       cleanupTxt();
 
       const openToken = ++state.txtOpenToken;
@@ -3744,7 +3850,7 @@
       state.viewerType = "txt";
       state.txtActiveFile = file;
       state.txtFileSize = Math.max(0, Number(file.size || 0));
-      state.txtFontScale = clamp(Number(localStorage.getItem("docTxtFontScale")) || 1, .72, 1.72);
+      state.txtFontScale = clamp(Number(storage.get("docTxtFontScale")) || 1, .72, 1.72);
       state.txtCache.clear();
 
       dom.placeholder.style.display = "none";
@@ -3776,11 +3882,16 @@
           if (metadata.size) file.size = String(metadata.size);
         }
 
-        if (!state.txtFileSize) throw new Error("Không xác định được dung lượng tệp TXT.");
+        state.txtEncoding = await detectTxtEncoding(signal);
+        if (openToken !== state.txtOpenToken || signal.aborted) return;
 
-        state.txtPageCount = Math.max(1, Math.ceil(state.txtFileSize / CONFIG.TXT_PAGE_BYTES));
+        // Phần đuôi ngắn hơn vùng ngắt câu được gộp vào trang trước.
+        state.txtPageCount = Math.max(
+          1,
+          Math.ceil((state.txtFileSize - CONFIG.TXT_BREAK_WINDOW_BYTES) / CONFIG.TXT_PAGE_BYTES)
+        );
         state.txtPage = clamp(
-          Number(localStorage.getItem(`docTxtPage:${file.id}`)) || 1,
+          Number(storage.get(`docTxtPage:${file.id}`)) || 1,
           1,
           state.txtPageCount
         );
@@ -3799,9 +3910,10 @@
         dom.txtContainer.classList.remove("is-loading");
         console.error("Lỗi mở TXT:", error);
         showToast(
-          error?.message?.includes("TOKEN_EXPIRED")
-            ? "Phiên Google Drive đã hết hạn. Hãy kết nối lại."
-            : `Không thể mở tệp TXT: ${error?.message || "Lỗi không xác định"}`,
+          getFriendlyError(
+            error,
+            `Không thể mở tệp TXT: ${error?.message || "Lỗi không xác định"}`
+          ),
           "error",
           7000
         );
@@ -3820,30 +3932,98 @@
       return response.json();
     }
 
-    function getTxtPageRange(pageNumber) {
-      const page = clamp(Math.floor(Number(pageNumber) || 1), 1, Math.max(1, state.txtPageCount));
-      const start = (page - 1) * CONFIG.TXT_PAGE_BYTES;
-      const end = Math.min(state.txtFileSize - 1, start + CONFIG.TXT_PAGE_BYTES - 1);
-      return { page, start, end };
+
+
+
+
+    async function fetchTxtBytes(start, endExclusive, signal) {
+      const end = Math.min(endExclusive, state.txtFileSize);
+      if (end <= start) return new Uint8Array(0);
+
+      const url = `${CONFIG.DRIVE_API_BASE}/files/${encodeURIComponent(state.txtActiveFile.id)}` +
+        "?alt=media&supportsAllDrives=true";
+      const response = await driveFetch(url, {
+        method: "GET",
+        headers: { Range: `bytes=${start}-${end - 1}` },
+        signal,
+        cache: "no-store"
+      });
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+
+      // Máy chủ bỏ qua Range và trả về toàn bộ tệp.
+      return response.status === 200 ? bytes.subarray(start, end) : bytes;
     }
 
-    function isUtf8ContinuationByte(byte) {
-      return (byte & 0xC0) === 0x80;
+    /*
+     * Nhận diện bảng mã từ phần đầu tệp. TextDecoder không hỗ trợ
+     * TCVN3 (ABC) và VNI nên các tệp đó cần được đổi mã trước.
+     */
+    async function detectTxtEncoding(signal) {
+      const bytes = await fetchTxtBytes(0, CONFIG.TXT_BREAK_WINDOW_BYTES, signal);
+
+      if (bytes[0] === 0xFF && bytes[1] === 0xFE) return "utf-16le";
+      if (bytes[0] === 0xFE && bytes[1] === 0xFF) return "utf-16be";
+
+      let evenZeros = 0;
+      let oddZeros = 0;
+      bytes.forEach((byte, index) => {
+        if (byte === 0) index % 2 ? oddZeros++ : evenZeros++;
+      });
+      if (oddZeros > bytes.length * 0.1 && oddZeros > evenZeros * 3) return "utf-16le";
+      if (evenZeros > bytes.length * 0.1 && evenZeros > oddZeros * 3) return "utf-16be";
+
+      try {
+        // stream: true bỏ qua ký tự bị cắt dở ở cuối mẫu.
+        new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
+        return "utf-8";
+      } catch {
+        return "windows-1258";
+      }
     }
 
-    function decodeTxtRangeBytes(bytes, desiredStart, desiredEndExclusive) {
-      if (!(bytes instanceof Uint8Array) || !bytes.byteLength) return "";
-      let start = clamp(desiredStart, 0, bytes.byteLength);
-      let end = clamp(desiredEndExclusive, start, bytes.byteLength);
-      while (start < end && isUtf8ContinuationByte(bytes[start])) start++;
-      while (end < bytes.byteLength && isUtf8ContinuationByte(bytes[end])) end++;
-      let decoded = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(start, end));
-      if (decoded.charCodeAt(0) === 0xFEFF) decoded = decoded.slice(1);
-      return decoded.replace(/\u0000/g, "");
+    function decodeTxtBytes(bytes) {
+      return new TextDecoder(state.txtEncoding, { ignoreBOM: true }).decode(bytes);
+    }
+
+    /*
+     * Tìm điểm ngắt trang trong vùng đệm: ưu tiên hết đoạn, rồi hết câu,
+     * rồi xuống dòng, cuối cùng là khoảng trắng. Trang trước và trang sau
+     * cùng xét một vùng nên không bị mất hoặc lặp chữ.
+     */
+    function findTxtBreak(bytes) {
+      let skipped = 0;
+
+      if (state.txtEncoding === "utf-8") {
+        while (skipped < 3 && (bytes[skipped] & 0xC0) === 0x80) skipped++;
+      }
+
+      const text = decodeTxtBytes(bytes.subarray(skipped));
+      const patterns = [
+        /[.!?…:;]["'”’»)\]]*[ \t]*\r?\n|\n[ \t]*\r?\n/,
+        /[.!?…]["'”’»)\]]*\s+/,
+        /\n/,
+        /\s+/
+      ];
+
+      for (const pattern of patterns) {
+        const match = pattern.exec(text);
+        if (!match) continue;
+
+        const prefix = text.slice(0, match.index + match[0].length);
+        const length = state.txtEncoding === "utf-8"
+          ? new TextEncoder().encode(prefix).length
+          : prefix.length * (state.txtEncoding.startsWith("utf-16") ? 2 : 1);
+
+        return Math.min(bytes.length, skipped + length);
+      }
+
+      return skipped;
     }
 
     async function fetchTxtPage(pageNumber, signal) {
       const page = clamp(Math.floor(Number(pageNumber) || 1), 1, state.txtPageCount);
+
       if (state.txtCache.has(page)) {
         const cached = state.txtCache.get(page);
         state.txtCache.delete(page);
@@ -3851,33 +4031,25 @@
         return cached;
       }
 
-      const { start, end } = getTxtPageRange(page);
-      const guard = CONFIG.TXT_RANGE_GUARD_BYTES;
-      const requestStart = Math.max(0, start - guard);
-      const requestEnd = Math.min(state.txtFileSize - 1, end + guard);
-      const url = `${CONFIG.DRIVE_API_BASE}/files/${encodeURIComponent(state.txtActiveFile.id)}` +
-        "?alt=media&supportsAllDrives=true";
+      const breakWindow = CONFIG.TXT_BREAK_WINDOW_BYTES;
+      const isLastPage = page === state.txtPageCount;
+      const start = (page - 1) * CONFIG.TXT_PAGE_BYTES;
+      const end = isLastPage ? state.txtFileSize : start + CONFIG.TXT_PAGE_BYTES;
+      const bytes = await fetchTxtBytes(start, isLastPage ? end : end + breakWindow, signal);
 
-      const response = await driveFetch(url, {
-        method: "GET",
-        headers: { Range: `bytes=${requestStart}-${requestEnd}` },
-        signal,
-        cache: "no-store"
-      });
-      const buffer = await response.arrayBuffer();
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-      const bytes = new Uint8Array(buffer);
+      const textStart = page === 1
+        ? 0
+        : findTxtBreak(bytes.subarray(0, breakWindow));
+      const textEnd = isLastPage
+        ? bytes.length
+        : end - start + findTxtBreak(bytes.subarray(end - start));
 
-      let desiredStart, desiredEnd;
-      if (response.status === 200 && bytes.byteLength >= state.txtFileSize) {
-        desiredStart = start;
-        desiredEnd = end + 1;
-      } else {
-        desiredStart = start - requestStart;
-        desiredEnd = end - requestStart + 1;
-      }
+      const text = decodeTxtBytes(bytes.subarray(textStart, textEnd))
+        .replace(/^\uFEFF/, "")
+        .replace(/\u0000/g, "")
+        .normalize("NFC");
 
-      const result = { page, start, end, text: decodeTxtRangeBytes(bytes, desiredStart, desiredEnd) };
+      const result = { page, text };
       state.txtCache.set(page, result);
       trimTxtPageCache();
       return result;
@@ -3889,11 +4061,24 @@
       }
     }
 
+    /*
+     * "Chương 1", "Hồi thứ hai: ...", "Phần mở đầu" là tiêu đề;
+     * "Phần lớn học sinh...", "Chương trình học..." thì không.
+     */
+    function isTxtHeading(line) {
+      const match = /^(?:quyển|phần|hồi|chương)\s+(?:thứ\s+\S+|\d+|[ivxlcdm]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười(?:\s+(?:một|hai|ba|bốn|lăm|sáu|bảy|tám|chín))?|mở đầu|kết luận|kết)(?=[\s.:,)\-–—]|$)/iu
+        .exec(line);
+
+      if (!match) return false;
+
+      const title = line.slice(match[0].length).replace(/^[\s.:,)\-–—]+/, "");
+      return !title || (line.length <= 100 && !/[.;,]$/.test(title));
+    }
+
     function renderTxtText(text) {
       const fragment = document.createDocumentFragment();
       const normalized = String(text || "").replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "");
       const lines = normalized.split("\n");
-      const headingPattern = /^\s*(?:quyển|phần|hồi|chương)\s+/iu;
       let paragraphParts = [];
 
       const flushParagraph = () => {
@@ -3908,7 +4093,7 @@
       for (const rawLine of lines) {
         const line = rawLine.trim();
         if (!line) { flushParagraph(); continue; }
-        if (headingPattern.test(line)) {
+        if (isTxtHeading(line)) {
           flushParagraph();
           const heading = document.createElement("div");
           heading.className = "txt-heading";
@@ -3947,7 +4132,7 @@
         dom.pageCount.textContent = String(state.txtPageCount);
         dom.txtPageMeta.textContent = `${state.activeFileName || "Văn bản"} • Trang ${page}/${state.txtPageCount}`;
         if (document.activeElement !== dom.pageJumpInput) dom.pageJumpInput.value = String(page);
-        localStorage.setItem(`docTxtPage:${state.txtActiveFile.id}`, String(page));
+        storage.set(`docTxtPage:${state.txtActiveFile.id}`, String(page));
         dom.txtContainer.scrollTop = 0;
         updatePageButtons();
         scheduleTxtPrefetch(page);
@@ -3984,7 +4169,7 @@
       catch (error) {
         if (error?.name !== "AbortError") {
           console.error("Lỗi chuyển trang TXT:", error);
-          showToast("Không thể tải trang TXT tiếp theo.", "error", 4200);
+          showToast(getFriendlyError(error, "Không thể tải trang TXT này."), "error", 4200);
         }
       } finally { state.pageTransitioning = false; }
     }
@@ -3995,13 +4180,19 @@
         return;
       }
       if (pageNumber === state.txtPage) { dom.pageJumpInput.blur(); return; }
-      await renderTxtPage(pageNumber);
+      try {
+        await renderTxtPage(pageNumber);
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+        console.error("Lỗi đi tới trang TXT:", error);
+        showToast(getFriendlyError(error, "Không thể tải trang TXT này."), "error", 4200);
+      }
       dom.pageJumpInput.blur();
     }
 
     function changeTxtFont(delta) {
       state.txtFontScale = clamp(state.txtFontScale + Number(delta || 0), .72, 1.72);
-      localStorage.setItem("docTxtFontScale", String(state.txtFontScale));
+      storage.set("docTxtFontScale", String(state.txtFontScale));
       applyTxtFontScale();
       dom.zoomStatus.textContent = `${Math.round(state.txtFontScale * 100)}%`;
     }
@@ -4244,7 +4435,7 @@
       await enforceEpubCacheLimit(0, "");
     }
 
-    async function readResponseArrayBufferWithProgress(response, signal) {
+    async function readResponseArrayBufferWithProgress(response, signal, onData = () => {}) {
       const total = Number(response.headers.get("content-length") || 0);
 
       if (!response.body || typeof response.body.getReader !== "function") {
@@ -4267,6 +4458,7 @@
         if (!value?.byteLength) continue;
 
         chunks.push(value);
+        onData();
         loaded += value.byteLength;
 
         const now = performance.now();
@@ -4318,10 +4510,19 @@
         "?alt=media&supportsAllDrives=true";
 
       const timeoutController = new AbortController();
-      const timeoutId = window.setTimeout(
-        () => timeoutController.abort(),
-        CONFIG.EPUB_DOWNLOAD_TIMEOUT
-      );
+      let timeoutId = 0;
+      let timedOut = false;
+
+      // Chỉ hết giờ khi mạng ngừng gửi dữ liệu, không giới hạn tổng thời gian.
+      const restartTimeout = () => {
+        clearTimeout(timeoutId);
+        timeoutId = window.setTimeout(() => {
+          timedOut = true;
+          timeoutController.abort();
+        }, CONFIG.EPUB_DOWNLOAD_TIMEOUT);
+      };
+
+      restartTimeout();
       const abort = () => timeoutController.abort();
       signal?.addEventListener("abort", abort, { once: true });
 
@@ -4332,9 +4533,20 @@
         });
         const buffer = await readResponseArrayBufferWithProgress(
           response,
-          timeoutController.signal
+          timeoutController.signal,
+          restartTimeout
         );
         return { buffer, fromCache: false };
+      } catch (error) {
+        if (timedOut) {
+          const timeoutError = new Error(
+            "Mạng quá chậm hoặc bị gián đoạn khi tải EPUB. Hãy thử lại."
+          );
+          timeoutError.name = "TimeoutError";
+          throw timeoutError;
+        }
+
+        throw error;
       } finally {
         clearTimeout(timeoutId);
         signal?.removeEventListener("abort", abort);
@@ -4375,9 +4587,11 @@
           return;
         }
 
-        state.epubBook.locations.generate(CONFIG.EPUB_LOCATION_BREAK)
+        const book = state.epubBook;
+
+        book.locations.generate(CONFIG.EPUB_LOCATION_BREAK)
           .then(() => {
-            if (state.viewerType !== "epub") {
+            if (state.viewerType !== "epub" || state.epubBook !== book) {
               return;
             }
 
@@ -4414,7 +4628,7 @@
       }
     }
 
-    async function openEpub(file) {
+    async function openEpub(file, viewerToken = ++state.viewerToken) {
       if (!requireValidToken()) return;
 
       if (typeof ePub !== "function") {
@@ -4422,20 +4636,22 @@
         return;
       }
 
+      await cleanupPdfDocument();
+      if (viewerToken !== state.viewerToken) return;
+
+      cleanupPdfOnly();
+      cleanupTxt();
+      await cleanupEpub();
+      if (viewerToken !== state.viewerToken) return;
+
       const openToken = ++state.epubOpenToken;
-      state.epubLoadController?.abort();
       state.epubLoadController = new AbortController();
       const signal = state.epubLoadController.signal;
 
-      await cleanupPdfDocument();
-      cleanupPdfOnly();
-      cleanupTxt();
-      await cleanupEpub(false);
-
-      if (openToken !== state.epubOpenToken || signal.aborted) return;
+      state.epubFileId = file.id;
 
       state.viewerType = "epub";
-      state.epubFontScale = Number(localStorage.getItem("docEpubFontScale")) || 1;
+      state.epubFontScale = Number(storage.get("docEpubFontScale")) || 1;
       state.epubAtStart = true;
       state.epubAtEnd = false;
       state.epubLocationsReady = false;
@@ -4476,12 +4692,24 @@
           replacements: "blobUrl"
         });
 
+        // EPUB.js không tự báo lỗi qua display() khi file hỏng.
+        const openFailed = new Promise((_, reject) => {
+          state.epubBook.on("openFailed", reject);
+        });
+        openFailed.catch(() => {});
+
+        blockEpubScripts(state.epubBook);
+
         state.epubRendition = state.epubBook.renderTo(dom.epubStage, {
           width: "100%",
           height: "100%",
           spread: "none",
           flow: "paginated",
           manager: "default",
+          /*
+           * Giữ true vì Safari/iPad cần quyền này để nhận thao tác vuốt.
+           * Mã trong sách đã bị chặn riêng bởi blockEpubScripts().
+           */
           allowScriptedContent: true,
           snap: false
         });
@@ -4503,8 +4731,11 @@
         state.epubRendition.on("touchmove", handlePdfTouchMove);
         state.epubRendition.on("touchend", handlePdfTouchEnd);
 
-        const savedCfi = localStorage.getItem(`docEpubPosition:${file.id}`);
-        await state.epubRendition.display(savedCfi || undefined);
+        const savedCfi = storage.get(`docEpubPosition:${file.id}`);
+        await Promise.race([
+          state.epubRendition.display(savedCfi || undefined),
+          openFailed
+        ]);
 
         if (openToken !== state.epubOpenToken || signal.aborted) return;
 
@@ -4533,9 +4764,12 @@
         console.error("Lỗi mở EPUB:", error);
 
         showToast(
-          error?.message?.includes("TOKEN_EXPIRED")
-            ? "Phiên Google Drive đã hết hạn. Hãy kết nối lại."
-            : "Không thể mở EPUB. File có thể bị lỗi, được bảo vệ DRM hoặc không đúng chuẩn EPUB.",
+          error?.name === "TimeoutError"
+            ? error.message
+            : getFriendlyError(
+                error,
+                "Không thể mở EPUB. File có thể bị lỗi, được bảo vệ DRM hoặc không đúng chuẩn EPUB."
+              ),
           "error",
           7500
         );
@@ -4546,6 +4780,28 @@
           "⚠️"
         );
       }
+    }
+
+    /*
+     * Sách EPUB có thể chứa mã JavaScript. Vì khung đọc cùng nguồn với
+     * trang này, mã đó có thể lấy được access token Google Drive.
+     * CSP đặt ở đầu mỗi chương chặn toàn bộ mã trong sách.
+     */
+    function blockEpubScripts(book) {
+      const policy =
+        '<meta http-equiv="Content-Security-Policy" content="' +
+        "script-src 'none'; object-src 'none'; " +
+        "frame-src 'none'; form-action 'none'" +
+        '">';
+
+      /*
+       * Phải chèn sau khi các hook khác chạy xong: EPUB.js có một hook
+       * riêng ghi đè section.output khi thay đường dẫn ảnh/CSS.
+       */
+      book.spine.hooks.serialize.register(async (output, section) => {
+        await Promise.resolve();
+        section.output = policy + section.output;
+      });
     }
 
     function installEpubContentHooks() {
@@ -4632,11 +4888,11 @@
         Boolean(location.atEnd);
 
       if (
-        state.activeFileId &&
+        state.epubFileId &&
         state.epubCurrentCfi
       ) {
-        localStorage.setItem(
-          `docEpubPosition:${state.activeFileId}`,
+        storage.set(
+          `docEpubPosition:${state.epubFileId}`,
           state.epubCurrentCfi
         );
       }
@@ -4966,7 +5222,7 @@
         1.8
       );
 
-      localStorage.setItem(
+      storage.set(
         "docEpubFontScale",
         String(state.epubFontScale)
       );
@@ -5042,25 +5298,31 @@
       pageNumber,
       options = {}
     ) {
-      if (!state.pdfDoc) {
-        return;
+      const pdfDocument = state.pdfDoc;
+
+      if (!pdfDocument) {
+        return false;
       }
 
       if (
         pageNumber < 1 ||
-        pageNumber > state.pdfDoc.numPages
+        pageNumber > pdfDocument.numPages
       ) {
-        return;
+        return false;
       }
 
       if (state.pageRendering) {
         state.pendingPageNum =
           pageNumber;
-
-        return;
+        state.pendingPageOptions = options;
+        return false;
       }
 
       state.pageRendering = true;
+      state.renderingPageNum = pageNumber;
+
+      const isStale = () => state.pdfDoc !== pdfDocument;
+      let success = false;
 
       if (!options.suppressLoading) {
         showLoading(
@@ -5081,9 +5343,11 @@
         }
 
         const page =
-          await state.pdfDoc.getPage(
+          await pdfDocument.getPage(
             pageNumber
           );
+
+        if (isStale()) return false;
 
         const scale =
           calculatePdfScale(page);
@@ -5096,7 +5360,11 @@
         const outputScale =
           Math.min(
             window.devicePixelRatio || 1,
-            2.5
+            2.5,
+            Math.sqrt(
+              CONFIG.MAX_CANVAS_PIXELS /
+              (viewport.width * viewport.height)
+            )
           );
 
         const pixelWidth =
@@ -5128,6 +5396,12 @@
 
         dom.pdfCanvas.style.height =
           `${Math.round(viewport.height)}px`;
+
+        // Khi trang rộng hơn khung, kéo ngang để xem thay vì lật trang.
+        dom.canvasWrapper.classList.toggle(
+          "can-pan-x",
+          isPdfWiderThanView()
+        );
 
         canvasContext.setTransform(
           1,
@@ -5174,8 +5448,16 @@
 
         await state.pdfRenderTask.promise;
 
+        if (isStale()) return false;
+
         state.pdfRenderTask = null;
         state.pageNum = pageNumber;
+        success = true;
+
+        storage.set(
+          `docPdfPage:${state.pdfFileId}`,
+          String(pageNumber)
+        );
 
         dom.pageNum.textContent =
           String(pageNumber);
@@ -5215,6 +5497,7 @@
         }
       } catch (error) {
         if (
+          !isStale() &&
           error?.name !==
           "RenderingCancelledException"
         ) {
@@ -5229,25 +5512,39 @@
           );
         }
       } finally {
-        state.pageRendering = false;
-        hideLoading();
+        // Nếu đã mở tài liệu khác thì không đụng vào trạng thái của nó.
+        if (!isStale()) {
+          state.pageRendering = false;
+          state.renderingPageNum = null;
+          hideLoading();
 
-        if (
-          state.pendingPageNum !== null
-        ) {
-          const pending =
-            state.pendingPageNum;
+          if (state.pendingPageNum !== null) {
+            const pending = state.pendingPageNum;
+            const pendingOptions = state.pendingPageOptions || {};
 
-          state.pendingPageNum = null;
+            state.pendingPageNum = null;
+            state.pendingPageOptions = null;
 
-          await renderPage(
-            pending,
-            {
-              resetScroll: true
-            }
-          );
+            await renderPage(pending, pendingOptions);
+          }
         }
       }
+
+      return success && !isStale();
+    }
+
+    function isPdfWiderThanView() {
+      return dom.pdfCanvas.offsetWidth > dom.pdfContainer.clientWidth;
+    }
+
+    /*
+     * Trang người dùng đang hướng tới, kể cả khi trang đó còn đang vẽ.
+     * Dùng khi zoom/đổi cỡ để không bị quay về trang cũ.
+     */
+    function getTargetPdfPage() {
+      return state.pendingPageNum ??
+        state.renderingPageNum ??
+        state.pageNum;
     }
 
     function calculatePdfScale(page) {
@@ -5384,7 +5681,7 @@
       state.pageEffect =
         dom.pageEffect.value;
 
-      localStorage.setItem(
+      storage.set(
         "docPdfPageEffect",
         state.pageEffect
       );
@@ -5512,7 +5809,16 @@
       state.touchStartTime =
         performance.now();
 
-      state.touchTracking = true;
+      
+      /*
+       * Trang PDF rộng hơn khung, hoặc màn hình đang được phóng bằng
+       * hai ngón: kéo ngang là để xem, không phải để lật trang.
+       */
+      const isPanning =
+        (state.viewerType === "pdf" && isPdfWiderThanView()) ||
+        (window.visualViewport?.scale || 1) > 1.05;
+
+      state.touchTracking = !isPanning;
     }
 
     function handlePdfTouchMove(event) {
@@ -5598,7 +5904,26 @@
       }
     }
 
+    function handleTapStart(event) {
+      state.tapStart = event.isPrimary
+        ? { x: event.clientX, y: event.clientY, time: performance.now() }
+        : null;
+    }
+
     function handlePdfTapNavigation(event) {
+      const tapStart = state.tapStart;
+      state.tapStart = null;
+
+      // Chỉ nhận chạm nhanh tại chỗ; vuốt hoặc giữ để chọn chữ thì bỏ qua.
+      if (
+        !tapStart ||
+        Math.abs(event.clientX - tapStart.x) > 12 ||
+        Math.abs(event.clientY - tapStart.y) > 12 ||
+        performance.now() - tapStart.time > 500
+      ) {
+        return;
+      }
+
       if (
         event.pointerType === "mouse" ||
         (!state.pdfDoc && !state.epubRendition && state.viewerType !== "txt") ||
@@ -5645,7 +5970,7 @@
 
     function showSwipeHintOnce() {
       if (
-        localStorage.getItem(
+        storage.get(
           "docPdfSwipeHintShown"
         )
       ) {
@@ -5661,7 +5986,7 @@
           "show-swipe-hint"
         );
 
-        localStorage.setItem(
+        storage.set(
           "docPdfSwipeHintShown",
           "1"
         );
@@ -5702,7 +6027,7 @@
       );
 
       renderPage(
-        state.pageNum,
+          getTargetPdfPage(),
         {
           resetScroll: false
         }
@@ -5718,7 +6043,7 @@
 
       if (state.pdfDoc) {
         renderPage(
-          state.pageNum,
+          getTargetPdfPage(),
           {
             resetScroll: true
           }
@@ -5866,45 +6191,39 @@
        ===================================================== */
 
     function openOriginalFile() {
-      if (
-        !state.activeFileId ||
-        !state.accessToken
-      ) {
+      if (!state.activeFileId) {
         showToast(
           "Chưa có file đang mở.",
           "warning"
         );
-
         return;
       }
 
       /*
-       * URL này mở luồng media trong tab mới.
-       * Token chỉ dùng trong phiên hiện tại.
+       * Mở trang xem của Google Drive. Không đưa access token vào URL:
+       * token sẽ nằm lại trong lịch sử duyệt web, và Drive cũng đã
+       * ngừng nhận token theo cách này khi tải nội dung.
        */
-      const url =
-        `${CONFIG.DRIVE_API_BASE}/files/` +
-        `${encodeURIComponent(
-          state.activeFileId
-        )}` +
-        "?alt=media&access_token=" +
-        encodeURIComponent(
-          state.accessToken
-        );
+      const file = state.files.find(
+        item => item.id === state.activeFileId
+      );
 
-      const newWindow =
-        window.open(
-          url,
-          "_blank",
-          "noopener,noreferrer"
-        );
+      const url =
+        file?.webViewLink ||
+        `https://drive.google.com/file/d/${encodeURIComponent(state.activeFileId)}/view`;
+
+      // Không dùng "noopener": khi đó window.open luôn trả về null.
+      const newWindow = window.open(url, "_blank");
 
       if (!newWindow) {
         showToast(
           "Trình duyệt đã chặn cửa sổ mới.",
           "warning"
         );
+        return;
       }
+
+      newWindow.opener = null;
     }
 
     /* =====================================================
@@ -6031,7 +6350,7 @@
             )
           ) {
             renderPage(
-              state.pageNum,
+          getTargetPdfPage(),
               {
                 resetScroll: false
               }
@@ -6200,47 +6519,44 @@
     }
 
     async function cleanupPdfDocument() {
-      if (state.pdfRenderTask) {
-        try {
-          state.pdfRenderTask.cancel();
-        } catch (err) {
-          console.warn("Lỗi khi hủy pdfRenderTask:", err);
-        }
+      const renderTask = state.pdfRenderTask;
+      const loadingTask = state.pdfLoadingTask;
+      const pdfDocument = state.pdfDoc;
 
-        state.pdfRenderTask = null;
-      }
-
-      if (state.pdfLoadingTask) {
-        try {
-          await state.pdfLoadingTask.destroy();
-        } catch (err) {
-          console.warn("Lỗi khi hủy pdfLoadingTask:", err);
-        }
-
-        state.pdfLoadingTask = null;
-      }
-
-      if (state.pdfDoc) {
-        try {
-          await state.pdfDoc.destroy();
-        } catch (err) {
-          console.warn("Lỗi khi hủy pdfDoc:", err);
-        }
-
-        state.pdfDoc = null;
-      }
-
+      /*
+       * Đặt lại trạng thái trước khi chờ hủy. Nếu làm sau await,
+       * hàm này có thể xóa nhầm tài liệu vừa được mở kế tiếp.
+       */
+      state.pdfRenderTask = null;
+      state.pdfLoadingTask = null;
+      state.pdfDoc = null;
+      state.pdfFileId = "";
       state.pageRendering = false;
+      state.renderingPageNum = null;
       state.pendingPageNum = null;
+      state.pendingPageOptions = null;
+
+      try {
+        renderTask?.cancel();
+      } catch (err) {
+        console.warn("Lỗi khi hủy pdfRenderTask:", err);
+      }
 
       dom.pdfCanvas.width = 1;
       dom.pdfCanvas.height = 1;
-
       dom.pdfCanvas.style.width = "1px";
       dom.pdfCanvas.style.height = "1px";
+
+      try {
+        // Hủy loadingTask cũng hủy luôn tài liệu và worker của nó.
+        await (loadingTask || pdfDocument)?.destroy();
+      } catch (err) {
+        console.warn("Lỗi khi hủy tài liệu PDF:", err);
+      }
     }
 
     function cleanupViewer() {
+      state.viewerToken++;
       cleanupPdfOnly();
 
       cleanupPdfDocument().catch((err) => { console.warn("Lỗi khi dọn dẹp Document PDF:", err); });
