@@ -1,0 +1,2820 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="handbook">
+  <title>Thực hành Bài 8: Thư điện tử — Mô phỏng hộp thư Tin học 6</title>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces (Handbook) */
+      --background: #ffffff;
+      --surface-container-low: #f3f2f1;
+      --surface-container: #e8e7e5;
+      --surface-container-high: #dbdad9;
+
+      /* Ink */
+      --on-surface: #0b0c0c;
+      --on-surface-variant: #505a5f;
+
+      /* Rules */
+      --outline: #0b0c0c;
+      --outline-variant: #b1b4b6;
+
+      /* Accents */
+      --primary: #162e51;
+      --on-primary: #ffffff;
+      --primary-container: #d2e2f1;
+      --on-primary-container: #0c2d4a;
+      --secondary: #4c2c92;
+      --tertiary: #1a569e;
+      --error: #d4351c;
+      --on-error: #ffffff;
+      --error-container: #fdecea;
+      --on-error-container: #941b0c;
+
+      /* Semantic */
+      --positive: #00703c;
+      --positive-container: #e6f4ea;
+      --on-positive-container: #004d29;
+      --warning: #944000;
+      --warning-container: #fff4e5;
+      --on-warning-container: #662c00;
+      --star-active: #b45309;
+
+      /* Gmail-inspired simulation tokens harmonized with Handbook */
+      --sim-compose-accent: #1a569e;
+      --sim-unread-bg: #ffffff;
+      --sim-read-bg: #f3f2f1;
+
+      /* Focus */
+      --focus: #162e51;
+      --focus-yellow: #ffdd00;
+      --focus-ring: 3px solid var(--focus-yellow);
+      --focus-bar: inset 0 0 0 2px var(--on-surface);
+      --focus-underline: 0 -2px var(--focus-yellow), 0 4px var(--on-surface);
+
+      /* Fonts */
+      --font-headline: 'Public Sans', sans-serif;
+      --font-body: 'Public Sans', sans-serif;
+      --font-label: 'Public Sans', sans-serif;
+
+      /* Shape (Handbook square precision) */
+      --rounded: 0;
+      --rounded-lg: 0;
+      --rounded-full: 0;
+
+      /* Style effects */
+      --top-index-rule: 6px solid var(--primary);
+      --inset-rule: 5px solid var(--tertiary);
+      --inset-rule-warning: 5px solid var(--warning);
+      --inset-rule-error: 5px solid var(--error);
+      --inset-rule-positive: 5px solid var(--positive);
+      --button-ground: 0 2px 0 var(--on-surface);
+      --button-ground-secondary: 0 2px 0 var(--outline-variant);
+
+      /* Type scale (Focused Tool) */
+      --display-size: clamp(1.625rem, 1.35rem + 1.1vw, 2.125rem);
+      --headline-size: clamp(1.2rem, 1.05rem + 0.45vw, 1.45rem);
+      --subhead-size: clamp(1.025rem, 0.98rem + 0.2vw, 1.15rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+    }
+    header { position: static !important; }
+    button, input, select, textarea { font-family: inherit; }
+
+    .material-symbols-outlined {
+      font-family: 'Material Symbols Outlined';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 1.2rem;
+      line-height: 1;
+      letter-spacing: normal;
+      text-transform: none;
+      display: inline-block;
+      white-space: nowrap;
+      word-wrap: normal;
+      direction: ltr;
+      vertical-align: middle;
+    }
+
+    .app-shell {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: var(--space-md) var(--space-lg) var(--space-2xl);
+    }
+
+    /* Top index rule & header (Handbook treatment 1) */
+    .index-header {
+      border-top: var(--top-index-rule);
+      border-bottom: 1px solid var(--on-surface);
+      padding: var(--space-sm) 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .index-meta {
+      font-family: var(--font-label);
+      font-weight: 700;
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--on-surface);
+    }
+    .index-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .page-title-block {
+      padding: var(--space-lg) 0 var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+    }
+    .page-title-block h1 {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: var(--display-size);
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      margin: 0 0 var(--space-xs);
+    }
+    .page-subtitle {
+      margin: 0;
+      color: var(--on-surface-variant);
+      max-width: 72ch;
+    }
+
+    /* 5-Step Progress Strip */
+    .stepper-nav {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin: var(--space-md) 0 var(--space-lg);
+    }
+    .step-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      text-align: left;
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 2px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+      min-height: 44px;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .step-btn:hover:not(:disabled) {
+      background: var(--surface-container);
+      border-color: var(--on-surface);
+    }
+    .step-btn.is-active {
+      background: var(--background);
+      border-color: var(--primary);
+      border-top-width: 5px;
+    }
+    .step-btn.is-done {
+      border-color: var(--positive);
+    }
+    .step-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-weight: 800;
+      font-size: 0.8125rem;
+    }
+    .step-btn.is-done .step-badge {
+      background: var(--positive);
+    }
+    .step-btn:disabled .step-badge {
+      background: var(--on-surface-variant);
+    }
+    .step-label-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .step-title {
+      font-weight: 700;
+      font-size: 0.875rem;
+      line-height: 1.25;
+      color: var(--on-surface);
+    }
+    .step-fig {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin-top: 2px;
+    }
+
+    /* Main Asymmetric Two-Column Grid */
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+      padding: 0;
+      max-width: none;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Buttons (Handbook grounded action buttons) */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: 0.9375rem;
+      line-height: 1.2;
+      background: var(--primary);
+      color: var(--on-primary);
+      border: 0;
+      border-radius: var(--rounded);
+      box-shadow: var(--button-ground);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--tertiary);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .btn-secondary {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 1px solid var(--outline-variant);
+      box-shadow: var(--button-ground-secondary);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-container);
+    }
+    .btn-danger {
+      background: var(--error);
+      color: var(--on-error);
+      box-shadow: var(--button-ground);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: var(--on-error-container);
+    }
+    .btn-sm {
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-sm);
+      font-size: 0.85rem;
+    }
+    .btn-link {
+      background: transparent;
+      color: var(--tertiary);
+      border: 0;
+      box-shadow: none;
+      padding: var(--space-xs) var(--space-sm);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font-weight: 700;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    .btn-link:hover {
+      text-decoration-thickness: 3px;
+    }
+
+    /* Yellow focus state (Handbook treatment 4) */
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: 0;
+      box-shadow: var(--focus-bar);
+    }
+
+    /* Inset callouts (Handbook treatment 2) */
+    .inset {
+      border-left: var(--inset-rule);
+      background: var(--surface-container-low);
+      padding: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+    .inset-warning {
+      border-left: var(--inset-rule-warning);
+      background: var(--warning-container);
+      color: var(--on-warning-container);
+    }
+    .inset-error {
+      border-left: var(--inset-rule-error);
+      background: var(--error-container);
+      color: var(--on-error-container);
+    }
+    .inset-positive {
+      border-left: var(--inset-rule-positive);
+      background: var(--positive-container);
+      color: var(--on-positive-container);
+    }
+    .inset-title {
+      font-weight: 800;
+      margin: 0 0 var(--space-xs);
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .inset p:last-child { margin-bottom: 0; }
+
+    /* Form Controls */
+    .field-group {
+      margin-bottom: var(--space-md);
+    }
+    .field-group.has-error {
+      border-left: var(--inset-rule-error);
+      padding-left: var(--space-sm);
+    }
+    .field-label {
+      display: block;
+      font-weight: 700;
+      font-size: var(--body-size);
+      color: var(--on-surface);
+      margin-bottom: var(--space-xs);
+    }
+    .field-hint {
+      display: block;
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      margin-bottom: var(--space-xs);
+    }
+    .field-error {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--error);
+      margin-top: var(--space-xs);
+    }
+    .text-input, .text-area {
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      font-size: var(--body-size);
+      color: var(--on-surface);
+      background: var(--background);
+      border: 2px solid var(--outline);
+      border-radius: var(--rounded);
+    }
+    .text-area {
+      min-height: 150px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+    .input-row-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-md);
+    }
+    .input-with-suffix {
+      display: flex;
+      align-items: stretch;
+    }
+    .input-with-suffix .text-input {
+      border-right: 0;
+    }
+    .input-suffix {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 var(--space-md);
+      background: var(--surface-container-low);
+      border: 2px solid var(--outline);
+      font-weight: 700;
+      color: var(--on-surface);
+      white-space: nowrap;
+    }
+    .input-with-btn {
+      display: flex;
+      align-items: end;
+      gap: var(--space-sm);
+    }
+    .input-with-btn .text-input {
+      flex: 1;
+    }
+
+    /* Checkbox row */
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      padding: var(--space-sm);
+      background: var(--background);
+      border: 2px solid var(--outline);
+      cursor: pointer;
+    }
+    .checkbox-row input[type="checkbox"] {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      margin: 2px 0 0;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Simulator Frame (SGK 3.10 - 3.13 Container) */
+    .sim-frame {
+      border: 2px solid var(--on-surface);
+      background: var(--background);
+    }
+    .sim-window-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--primary);
+      color: var(--on-primary);
+      border-bottom: 2px solid var(--on-surface);
+    }
+    .sim-window-title {
+      font-weight: 700;
+      font-size: 0.9375rem;
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .sim-window-tag {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-size: var(--label-size);
+      font-weight: 700;
+      padding: 2px 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .sim-body {
+      padding: var(--space-lg);
+    }
+
+    /* Password Strength Meter */
+    .pw-meter-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-xs);
+      margin-top: var(--space-xs);
+      height: 8px;
+    }
+    .pw-segment {
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+    }
+    .pw-segment.is-weak { background: var(--error); border-color: var(--error); }
+    .pw-segment.is-medium { background: var(--warning); border-color: var(--warning); }
+    .pw-segment.is-strong { background: var(--positive); border-color: var(--positive); }
+    .pw-rules {
+      list-style: none;
+      margin: var(--space-sm) 0 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-xs) var(--space-md);
+      font-size: 0.875rem;
+    }
+    .pw-rule {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      color: var(--on-surface-variant);
+    }
+    .pw-rule.is-met {
+      color: var(--positive);
+      font-weight: 700;
+    }
+
+    /* Gmail Shell (Step 3 & Step 4 — SGK Hình 3.12 & 3.13) */
+    .gmail-shell {
+      display: flex;
+      flex-direction: column;
+    }
+    .gmail-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      border-bottom: 2px solid var(--outline-variant);
+    }
+    .gmail-brand {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      font-weight: 800;
+      font-size: 1.0625rem;
+      color: var(--on-surface);
+    }
+    .gmail-search {
+      flex: 1;
+      min-width: 180px;
+      max-width: 360px;
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      background: var(--background);
+      border: 1px solid var(--outline);
+      padding: 0 var(--space-sm);
+      min-height: 38px;
+    }
+    .gmail-search input {
+      border: 0;
+      background: transparent;
+      width: 100%;
+      font-size: 0.875rem;
+      color: var(--on-surface);
+      padding: var(--space-xs) 0;
+    }
+    .gmail-search input:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+    .gmail-account-area {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .avatar-box {
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-weight: 800;
+      font-size: 0.9375rem;
+    }
+    .account-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+    .account-name {
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+    .account-email {
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+    }
+
+    .gmail-main-grid {
+      display: grid;
+      grid-template-columns: 200px minmax(0, 1fr);
+      min-height: 460px;
+    }
+    .gmail-sidebar {
+      border-right: 1px solid var(--outline-variant);
+      background: var(--surface-container-low);
+      padding: var(--space-md) var(--space-sm);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .compose-cta {
+      width: 100%;
+      justify-content: flex-start;
+      margin-bottom: var(--space-sm);
+      background: var(--tertiary);
+    }
+    .folder-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      width: 100%;
+      min-height: 40px;
+      padding: var(--space-xs) var(--space-sm);
+      background: transparent;
+      border: 0;
+      border-left: 4px solid transparent;
+      color: var(--on-surface);
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .folder-btn:hover {
+      background: var(--surface-container);
+    }
+    .folder-btn.is-active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-left-color: var(--primary);
+      font-weight: 800;
+    }
+    .folder-left {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .folder-count {
+      font-size: var(--label-size);
+      font-weight: 800;
+      padding: 2px 6px;
+      background: var(--background);
+      color: var(--on-surface);
+      border: 1px solid var(--outline-variant);
+    }
+
+    /* Email List & Reader */
+    .gmail-content {
+      display: flex;
+      flex-direction: column;
+      background: var(--background);
+    }
+    .mail-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+      background: var(--background);
+    }
+    .mail-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .mail-row {
+      display: grid;
+      grid-template-columns: 36px minmax(120px, 165px) minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+      background: var(--sim-read-bg);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .mail-row.is-unread {
+      background: var(--sim-unread-bg);
+    }
+    .mail-row:hover {
+      background: var(--primary-container);
+    }
+    .mail-star-btn {
+      background: transparent;
+      border: 0;
+      min-width: 36px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--on-surface-variant);
+      cursor: pointer;
+    }
+    .mail-star-btn.is-starred {
+      color: var(--star-active);
+    }
+    .mail-sender {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mail-row.is-unread .mail-sender,
+    .mail-row.is-unread .mail-subject {
+      font-weight: 800;
+    }
+    .mail-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-xs);
+      overflow: hidden;
+    }
+    .mail-subject {
+      color: var(--on-surface);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .mail-snippet {
+      color: var(--on-surface-variant);
+      font-size: 0.875rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mail-meta-right {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+    }
+
+    /* Status Badges */
+    .status-tag {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .status-tag.is-safe {
+      background: var(--positive-container);
+      color: var(--on-positive-container);
+    }
+    .status-tag.is-spam {
+      background: var(--error-container);
+      color: var(--on-error-container);
+    }
+
+    /* Email Reader Pane */
+    .mail-detail {
+      padding: var(--space-md) var(--space-lg);
+    }
+    .mail-detail-subject {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: var(--headline-size);
+      line-height: 1.2;
+      margin: var(--space-sm) 0;
+    }
+    .mail-detail-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+      margin-bottom: var(--space-md);
+    }
+    .mail-detail-body {
+      white-space: pre-line;
+      max-width: 65ch;
+      margin-bottom: var(--space-md);
+    }
+    .fake-link-warning {
+      display: inline-block;
+      padding: 2px 6px;
+      background: var(--warning-container);
+      color: var(--on-warning-container);
+      border: 1px dashed var(--warning);
+      font-weight: 700;
+      font-size: 0.875rem;
+      margin-top: var(--space-xs);
+    }
+
+    /* Classification Safety Box inside Email Reader */
+    .safety-check-box {
+      border: 2px solid var(--on-surface);
+      background: var(--surface-container-low);
+      padding: var(--space-md);
+      margin-top: var(--space-md);
+    }
+    .safety-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+
+    /* Compose Window (SGK Hình 3.13) */
+    .compose-box {
+      border: 2px solid var(--on-surface);
+      background: var(--background);
+      margin: var(--space-md);
+    }
+    .compose-titlebar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--on-surface);
+      color: var(--background);
+      font-weight: 700;
+    }
+    .compose-fields {
+      padding: var(--space-md);
+    }
+    .quick-recipients {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      margin-top: var(--space-xs);
+    }
+    .chip-btn {
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border: 1px solid var(--tertiary);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip-btn:hover {
+      background: var(--tertiary);
+      color: var(--on-primary);
+    }
+
+    /* Attachment Gallery */
+    .attachment-picker {
+      border: 1px solid var(--outline-variant);
+      background: var(--surface-container-low);
+      padding: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+    .attachment-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+    .attach-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      background: var(--background);
+      border: 2px solid var(--outline-variant);
+      padding: var(--space-sm);
+      text-align: left;
+      cursor: pointer;
+    }
+    .attach-card:hover {
+      border-color: var(--on-surface);
+    }
+    .attach-card.is-selected {
+      border-color: var(--primary);
+      background: var(--primary-container);
+    }
+    .attach-preview {
+      width: 100%;
+      height: 82px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      overflow: hidden;
+    }
+    .attach-name {
+      font-weight: 700;
+      font-size: 0.8125rem;
+      word-break: break-word;
+    }
+    .attach-size {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Sidebar Rubric & Checklist */
+    .aside-panel {
+      border: 2px solid var(--on-surface);
+      padding: var(--space-md);
+      background: var(--background);
+    }
+    .aside-heading {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: var(--subhead-size);
+      margin: 0 0 var(--space-sm);
+      padding-bottom: var(--space-xs);
+      border-bottom: 2px solid var(--on-surface);
+    }
+    .checklist-ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .checklist-ul li {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-xs);
+      padding: var(--space-xs) 0;
+      border-bottom: 1px solid var(--outline-variant);
+      font-size: 0.9rem;
+    }
+    .checklist-ul li:last-child {
+      border-bottom: 0;
+    }
+    .check-icon-done { color: var(--positive); }
+    .check-icon-todo { color: var(--on-surface-variant); }
+
+    .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: var(--space-md) 0;
+    }
+    .summary-table th, .summary-table td {
+      text-align: left;
+      padding: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+    }
+    .summary-table th {
+      border-bottom: 2px solid var(--on-surface);
+      font-weight: 800;
+    }
+
+    .inline-msg {
+      margin-top: var(--space-sm);
+      font-weight: 700;
+    }
+
+    /* Container query for attachment grid & mailbox */
+    .sim-container-wrap { container-type: inline-size; }
+    @container (max-width: 580px) {
+      .gmail-main-grid { grid-template-columns: 1fr; }
+      .gmail-sidebar {
+        border-right: 0;
+        border-bottom: 1px solid var(--outline-variant);
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+      .compose-cta { width: auto; margin-bottom: 0; }
+      .folder-btn { width: auto; border-left: 0; border-bottom: 3px solid transparent; }
+      .folder-btn.is-active { border-left: 0; border-bottom-color: var(--primary); }
+      .attachment-grid { grid-template-columns: 1fr; }
+      .mail-row { grid-template-columns: 32px minmax(0, 1fr) auto; }
+      .mail-sender { grid-column: 2; }
+      .mail-summary { grid-column: 2; }
+      .mail-meta-right { grid-column: 3; grid-row: 1 / span 2; }
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 920px) {
+      .page-grid { grid-template-columns: 1fr; }
+      .stepper-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .app-shell { padding: var(--space-sm) var(--space-sm) var(--space-xl); }
+      .stepper-nav { grid-template-columns: 1fr; }
+      .input-row-2 { grid-template-columns: 1fr; }
+      .pw-rules { grid-template-columns: 1fr; }
+      .sim-body { padding: var(--space-md); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Index Header (Handbook) -->
+    <header class="index-header">
+      <div class="index-meta">
+        Tin học 6 · Kết nối tri thức · Bài 8: Thư điện tử (SGK Hình 3.10–3.13)
+      </div>
+      <div class="index-actions">
+        <span class="status-tag" id="global-progress-tag">Tiến độ: 0/5 bước</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="reset-all-btn" onclick="handleResetAll(this)">
+          <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+          Làm lại từ đầu
+        </button>
+      </div>
+    </header>
+
+    <!-- Title Block -->
+    <section class="page-title-block">
+      <h1>Thực hành Hộp thư điện tử mô phỏng</h1>
+      <p class="page-subtitle">
+        Phòng máy thực hành không cần tài khoản thật: em hãy thực hiện lần lượt 5 thao tác chuẩn mực từ tạo tài khoản, đăng nhập, phân biệt thư học tập với thư rác/lừa đảo, soạn thư đính kèm thiệp mẫu đến đăng xuất an toàn.
+      </p>
+    </section>
+
+    <!-- 5-Step Progress Strip -->
+    <nav class="stepper-nav" aria-label="Các bước thực hành Bài 8">
+      <button type="button" class="step-btn is-active" id="step-tab-1" onclick="goToStep(1)">
+        <span class="step-badge" id="step-badge-1">1</span>
+        <span class="step-label-group">
+          <span class="step-title">Tạo tài khoản</span>
+          <span class="step-fig">SGK Hình 3.10</span>
+        </span>
+      </button>
+      <button type="button" class="step-btn" id="step-tab-2" onclick="goToStep(2)" disabled>
+        <span class="step-badge" id="step-badge-2">2</span>
+        <span class="step-label-group">
+          <span class="step-title">Đăng nhập</span>
+          <span class="step-fig">SGK Hình 3.11</span>
+        </span>
+      </button>
+      <button type="button" class="step-btn" id="step-tab-3" onclick="goToStep(3)" disabled>
+        <span class="step-badge" id="step-badge-3">3</span>
+        <span class="step-label-group">
+          <span class="step-title">Đọc &amp; lọc thư</span>
+          <span class="step-fig">SGK Hình 3.12</span>
+        </span>
+      </button>
+      <button type="button" class="step-btn" id="step-tab-4" onclick="goToStep(4)" disabled>
+        <span class="step-badge" id="step-badge-4">4</span>
+        <span class="step-label-group">
+          <span class="step-title">Soạn &amp; gửi thư</span>
+          <span class="step-fig">SGK Hình 3.13</span>
+        </span>
+      </button>
+      <button type="button" class="step-btn" id="step-tab-5" onclick="goToStep(5)" disabled>
+        <span class="step-badge" id="step-badge-5">5</span>
+        <span class="step-label-group">
+          <span class="step-title">Đăng xuất an toàn</span>
+          <span class="step-fig">Bảo vệ tài khoản</span>
+        </span>
+      </button>
+    </nav>
+
+    <!-- Main Two-Column Content Grid -->
+    <main class="page-grid">
+      <section class="sim-container-wrap" aria-live="polite">
+        <div class="sim-frame" id="sim-main-workspace">
+          <!-- Rendered dynamically by JS based on current step -->
+        </div>
+      </section>
+
+      <!-- Guidance & Live Criteria Sidebar -->
+      <aside aria-label="Hướng dẫn và tiêu chí hoàn thành">
+        <div class="aside-panel" id="guidance-sidebar">
+          <!-- Rendered dynamically by JS -->
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <api-shim></api-shim>
+  <script>
+    // =========================================================================
+    // DATA & CONSTANTS (Template literals used for all text strings)
+    // =========================================================================
+    var DOMAIN_SUFFIX = `@gmail.com`;
+
+    var SAMPLE_RECIPIENTS = [
+      { label: `Cô Lan (GV Tin học)`, email: `lan.gv.tinhoc@truongthcs.edu.vn` },
+      { label: `Bạn Bảo Nam (6A)`, email: `namtb6a@gmail.com` },
+      { label: `CLB Tin học trẻ`, email: `clbtinhoc@truongthcs.edu.vn` }
+    ];
+
+    var SAMPLE_ATTACHMENTS = [
+      {
+        id: `att_card_2011`,
+        filename: `Thiep_ChucMung_20_11.svg`,
+        sizeLabel: `245 KB`,
+        desc: `Thiệp chúc mừng Thầy Cô (ảnh mẫu)`,
+        svgMarkup: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 90" width="160" height="80" aria-hidden="true">
+          <rect x="2" y="2" width="176" height="86" fill="var(--primary-container)" stroke="var(--primary)" stroke-width="3"/>
+          <rect x="10" y="10" width="160" height="70" fill="var(--background)" stroke="var(--tertiary)" stroke-width="1.5"/>
+          <circle cx="38" cy="45" r="16" fill="var(--warning-container)" stroke="var(--warning)" stroke-width="2"/>
+          <path d="M38 35 L42 45 L38 55 L34 45 Z" fill="var(--error)"/>
+          <text x="66" y="38" font-size="11" font-weight="800" fill="var(--primary)" font-family="sans-serif">CHÚC MỪNG</text>
+          <text x="66" y="54" font-size="10" font-weight="700" fill="var(--tertiary)" font-family="sans-serif">NGÀY NHÀ GIÁO 20/11</text>
+          <text x="66" y="68" font-size="8" fill="var(--on-surface-variant)" font-family="sans-serif">Kính tặng thầy cô!</text>
+        </svg>`
+      },
+      {
+        id: `att_mindmap_bai8`,
+        filename: `SoDo_ThuDienTu_Bai8.svg`,
+        sizeLabel: `182 KB`,
+        desc: `Ảnh sơ đồ cấu trúc địa chỉ email`,
+        svgMarkup: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 90" width="160" height="80" aria-hidden="true">
+          <rect x="2" y="2" width="176" height="86" fill="var(--surface-container-low)" stroke="var(--on-surface)" stroke-width="2"/>
+          <rect x="14" y="28" width="58" height="28" fill="var(--primary)" />
+          <text x="43" y="45" text-anchor="middle" font-size="9" font-weight="700" fill="var(--on-primary)" font-family="sans-serif">Tên Đ.Nhập</text>
+          <text x="86" y="48" text-anchor="middle" font-size="18" font-weight="800" fill="var(--error)" font-family="sans-serif">@</text>
+          <rect x="100" y="28" width="66" height="28" fill="var(--tertiary)" />
+          <text x="133" y="45" text-anchor="middle" font-size="9" font-weight="700" fill="var(--on-primary)" font-family="sans-serif">Nhà cung cấp</text>
+          <text x="90" y="75" text-anchor="middle" font-size="8" font-weight="700" fill="var(--on-surface)" font-family="sans-serif">Cấu trúc địa chỉ thư điện tử</text>
+        </svg>`
+      },
+      {
+        id: `att_class_photo`,
+        filename: `Anh_ThucHanh_Lop6A.svg`,
+        sizeLabel: `310 KB`,
+        desc: `Ảnh kỉ niệm giờ Tin học 6A`,
+        svgMarkup: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 90" width="160" height="80" aria-hidden="true">
+          <rect x="2" y="2" width="176" height="86" fill="var(--positive-container)" stroke="var(--positive)" stroke-width="2"/>
+          <rect x="28" y="16" width="52" height="36" fill="var(--background)" stroke="var(--on-surface)" stroke-width="2"/>
+          <rect x="34" y="22" width="40" height="22" fill="var(--primary-container)"/>
+          <rect x="46" y="52" width="16" height="8" fill="var(--on-surface)"/>
+          <rect x="100" y="16" width="52" height="36" fill="var(--background)" stroke="var(--on-surface)" stroke-width="2"/>
+          <rect x="106" y="22" width="40" height="22" fill="var(--warning-container)"/>
+          <rect x="118" y="52" width="16" height="8" fill="var(--on-surface)"/>
+          <text x="90" y="76" text-anchor="middle" font-size="9" font-weight="800" fill="var(--on-positive-container)" font-family="sans-serif">PHÒNG MÁY LỚP 6A</text>
+        </svg>`
+      }
+    ];
+
+    var INITIAL_MAILS = [
+      {
+        id: `mail_1`,
+        senderName: `Cô Nguyễn Thị Lan`,
+        senderEmail: `lan.gv.tinhoc@truongthcs.edu.vn`,
+        subject: `Nhắc nhở nộp bài thực hành Tin học 6 - Bài 8`,
+        snippet: `Chào các em lớp 6, tuần này các em thực hành soạn một bức thư điện tử...`,
+        time: `08:15`,
+        body: `Chào em,\n\nTrong tiết thực hành Bài 8 hôm nay, em hãy thực hành mở đọc thư, phân biệt thư hợp lệ và thư rác, sau đó nhấn nút "Soạn thư" để gửi cho cô một bức thư có chủ đề rõ ràng, lời văn lịch sự và đính kèm 01 tệp thiệp hoặc ảnh sản phẩm học tập nhé.\n\nLưu ý: Trước khi rời khỏi phòng máy, em nhớ đăng xuất an toàn khỏi hộp thư.\n\nThân mến,\nCô Nguyễn Thị Lan — Giáo viên Tin học 6`,
+        truth: `safe`,
+        clueExplain: `Đây là thư học tập hợp lệ: địa chỉ người gửi rõ ràng (.edu.vn của nhà trường), nội dung lịch sự, đúng nhiệm vụ trên lớp và không yêu cầu mật khẩu hay bấm liên kết lạ.`,
+        attachmentNote: ``
+      },
+      {
+        id: `mail_2`,
+        senderName: `Hệ Thống Trúng Thưởng`,
+        senderEmail: `khuyenmai999@trungthuong-nhanh.xyz`,
+        subject: `CHÚC MỪNG! Bạn trúng điện thoại mới 100% — Nhận ngay!!!`,
+        snippet: `Bấm vào đường dẫn bên dưới và nhập mật khẩu email để nhận quà...`,
+        time: `08:40`,
+        body: `CHÚC MỪNG BẠN ĐÃ TRÚNG THƯỞNG 01 ĐIỆN THOẠI CAO CẤP!\n\nHệ thống quay số ngẫu nhiên đã chọn địa chỉ của bạn. Bạn chỉ còn 5 PHÚT để xác nhận nhận thưởng miễn phí.\n\nHãy bấm ngay vào liên kết dưới đây, nhập MẬT KHẨU HỘP THƯ và SỐ ĐIỆN THOẠI của bố mẹ để nhận hàng.\n\n[Liên kết giả lập nguy hiểm: nhan-qua-mien-phi-999.xyz/login]`,
+        truth: `spam`,
+        clueExplain: `Đây là thư rác / lừa đảo: người gửi lạ có tên miền đáng ngờ (.xyz), hứa hẹn trúng thưởng vô cớ, tạo áp lực thời gian ("còn 5 phút") và dụ người dùng bấm liên kết lạ để đánh cắp mật khẩu.`,
+        attachmentNote: ``
+      },
+      {
+        id: `mail_3`,
+        senderName: `Trần Bảo Nam (6A)`,
+        senderEmail: `namtb6a@gmail.com`,
+        subject: `Chia sẻ sơ đồ tóm tắt kiến thức Bài 8`,
+        snippet: `Chào bạn, mình gửi bạn phần ghi chú ngắn về cấu trúc địa chỉ email...`,
+        time: `09:05`,
+        body: `Chào bạn,\n\nMình vừa tóm tắt nhanh kiến thức Bài 8 để ôn tập cùng nhóm:\n1. Địa chỉ thư điện tử có dạng: <Tên đăng nhập>@<Tên miền nhà cung cấp dịch vụ>.\n2. Kí tự @ là bắt buộc và là duy nhất trong địa chỉ.\n3. Khi gửi thư nên ghi chủ đề ngắn gọn, rõ nội dung chính.\n\nHẹn gặp bạn ở tiết thực hành nhé!\nBảo Nam`,
+        truth: `safe`,
+        clueExplain: `Đây là thư học tập hợp lệ từ bạn cùng lớp: người gửi quen thuộc, chủ đề rõ ràng, nội dung trao đổi bài học lịch sự và không có yếu tố lừa đảo.`,
+        attachmentNote: `Tệp văn bản mẫu: GhiChu_Bai8_Tin6.txt (14 KB)`
+      },
+      {
+        id: `mail_4`,
+        senderName: `Quản Trị Bảo Mật`,
+        senderEmail: `admin-baomat@gmai1-verify.com`,
+        subject: `KHẨN CẤP: Tài khoản của bạn sẽ bị khóa trong 1 giờ`,
+        snippet: `Phát hiện đăng nhập lạ. Hãy trả lời thư này kèm mật khẩu để giữ tài khoản...`,
+        time: `09:20`,
+        body: `THÔNG BÁO KHẨN CẤP TỪ HỆ THỐNG,\n\nTài khoản của bạn sắp bị khóa vĩnh viễn do lỗi bảo mật.\nĐể giữ lại hộp thư, vui lòng TRẢ LỜI THƯ NÀY NGAY và cung cấp:\n- Tên đăng nhập\n- Mật khẩu hiện tại của bạn\n\nNếu không phản hồi trong 1 giờ, toàn bộ dữ liệu sẽ bị xóa.`,
+        truth: `spam`,
+        clueExplain: `Đây là thư lừa đảo giả mạo (phishing): địa chỉ người gửi dùng "gmai1-verify.com" (thay chữ l bằng số 1 để đánh lừa mắt nhìn), đe dọa khóa tài khoản và đòi gửi mật khẩu. Nhà cung cấp dịch vụ thật không bao giờ hỏi mật khẩu qua email!`,
+        attachmentNote: ``
+      },
+      {
+        id: `mail_5`,
+        senderName: `CLB Tin học trẻ THCS`,
+        senderEmail: `clbtinhoc@truongthcs.edu.vn`,
+        subject: `Thư mời sinh hoạt chuyên đề Thiết kế thiệp điện tử`,
+        snippet: `Mời các thành viên khối 6 tham gia gửi thiệp mẫu về hộp thư của CLB...`,
+        time: `Hôm qua`,
+        body: `Thân gửi các bạn học sinh khối 6,\n\nChiều thứ Sáu tuần này, Câu lạc bộ Tin học trẻ tổ chức buổi chia sẻ cách vẽ và gửi thiệp chúc mừng qua thư điện tử.\nCác bạn có thể soạn thư gửi thử một tấm thiệp mẫu cho cô giáo hoặc về địa chỉ clbtinhoc@truongthcs.edu.vn để cùng trưng bày nhé.\n\nTrân trọng,\nBan chủ nhiệm CLB Tin học trẻ`,
+        truth: `safe`,
+        clueExplain: `Đây là thư thông báo hợp lệ của Câu lạc bộ nhà trường (.edu.vn), nội dung rõ ràng, phù hợp lứa tuổi học sinh.`,
+        attachmentNote: ``
+      }
+    ];
+
+    // =========================================================================
+    // STATE MANAGEMENT
+    // =========================================================================
+    function createDefaultState() {
+      return {
+        currentStep: 1,
+        maxUnlockedStep: 1,
+        completedSteps: {
+          step1: false,
+          step2: false,
+          step3: false,
+          step4: false,
+          step5: false
+        },
+        account: {
+          lastName: ``,
+          firstName: ``,
+          username: ``,
+          password: ``,
+          parentConsent: false
+        },
+        regConfirmPassword: ``,
+        loginDraft: {
+          emailInput: ``,
+          passwordInput: ``,
+          errorMsg: ``
+        },
+        loggedIn: false,
+        activeFolder: `inbox`,
+        selectedMailId: null,
+        searchQuery: ``,
+        readMailIds: [],
+        starredMailIds: [],
+        mailClassifications: {}, // { mail_id: 'safe' | 'spam' }
+        reportedSpamIds: [],
+        sentMails: [],
+        autoReplyReceived: false,
+        composeOpen: false,
+        compose: {
+          to: ``,
+          subject: ``,
+          body: ``,
+          attachmentIds: [],
+          errorMsg: ``
+        },
+        showPasswordReg: false,
+        showPasswordLogin: false,
+        logoutConfirmPending: false,
+        regErrors: {}
+      };
+    }
+
+    var appState = createDefaultState();
+
+    async function persistState() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+          await window.notebookAppApi.setAppState(appState);
+        }
+      } catch (err) {
+        // Ignore persistence errors in non-hosted preview
+      }
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return ``;
+      return String(str)
+        .replace(/&/g, `&amp;`)
+        .replace(/</g, `&lt;`)
+        .replace(/>/g, `&gt;`)
+        .replace(/"/g, `&quot;`)
+        .replace(/'/g, `&#39;`);
+    }
+
+    // =========================================================================
+    // VALIDATION HELPERS
+    // =========================================================================
+    function checkPasswordRules(pw) {
+      var val = pw || ``;
+      return {
+        minLen: val.length >= 8,
+        hasUpperLower: /[A-Z]/.test(val) && /[a-z]/.test(val),
+        hasDigit: /[0-9]/.test(val),
+        hasSpecial: /[^A-Za-z0-9\s]/.test(val)
+      };
+    }
+
+    function countPasswordScore(rules) {
+      var score = 0;
+      if (rules.minLen) score++;
+      if (rules.hasUpperLower) score++;
+      if (rules.hasDigit) score++;
+      if (rules.hasSpecial) score++;
+      return score;
+    }
+
+    function validateUsername(uname) {
+      var clean = (uname || ``).trim();
+      if (!clean) return `Em hãy nhập tên đăng nhập mong muốn.`;
+      if (clean.length < 4 || clean.length > 24) return `Tên đăng nhập nên dài từ 4 đến 24 kí tự.`;
+      if (/\s/.test(clean)) return `Tên đăng nhập không được chứa khoảng trắng.`;
+      if (!/^[a-zA-Z0-9._]+$/.test(clean)) return `Chỉ dùng chữ cái không dấu (a–z), chữ số (0–9), dấu chấm (.) hoặc gạch dưới (_).`;
+      if (clean.startsWith(`.`) || clean.endsWith(`.`)) return `Không đặt dấu chấm ở đầu hoặc cuối tên đăng nhập.`;
+      return ``;
+    }
+
+    function validateRecipientEmail(email) {
+      var clean = (email || ``).trim();
+      if (!clean) return `Em hãy nhập địa chỉ thư điện tử của người nhận.`;
+      if (/\s/.test(clean)) return `Địa chỉ thư không được chứa khoảng trắng.`;
+      var atCount = (clean.match(/@/g) || []).length;
+      if (atCount === 0) return `Địa chỉ thư bắt buộc phải có kí tự @ (ví dụ: ten@truongthcs.edu.vn).`;
+      if (atCount > 1) return `Địa chỉ thư chỉ được phép có đúng một kí tự @.`;
+      var parts = clean.split(`@`);
+      if (!parts[0] || !parts[1]) return `Phần tên trước @ và tên miền sau @ đều không được để trống.`;
+      if (parts[1].indexOf(`.`) === -1 || parts[1].startsWith(`.`) || parts[1].endsWith(`.`)) {
+        return `Tên miền sau dấu @ chưa hợp lệ (cần có dấu chấm, ví dụ: gmail.com hoặc truongthcs.edu.vn).`;
+      }
+      return ``;
+    }
+
+    function getCompletedCount() {
+      var c = appState.completedSteps;
+      var count = 0;
+      if (c.step1) count++;
+      if (c.step2) count++;
+      if (c.step3) count++;
+      if (c.step4) count++;
+      if (c.step5) count++;
+      return count;
+    }
+
+    function getMailboxList() {
+      var list = INITIAL_MAILS.slice();
+      if (appState.autoReplyReceived) {
+        list.unshift({
+          id: `mail_reply_teacher`,
+          senderName: `Cô Nguyễn Thị Lan`,
+          senderEmail: `lan.gv.tinhoc@truongthcs.edu.vn`,
+          subject: `Phản hồi: Đã nhận được bài thực hành thư điện tử của em`,
+          snippet: `Cô đã nhận được thư kèm tệp đính kèm của em rồi nhé...`,
+          time: `Vừa xong`,
+          body: `Chào em ${appState.account.firstName || `học sinh`},\n\nCô đã nhận được bức thư thực hành của em. Em đã ghi đúng địa chỉ có kí tự @, chủ đề ngắn gọn, lời văn lịch sự và biết đính kèm tệp mẫu.\n\nBây giờ em hãy thực hiện Bước 5: bấm vào nút Đăng xuất ở góc trên bên phải hộp thư để bảo vệ tài khoản trên máy tính dùng chung nhé!\n\nThân mến,\nCô Nguyễn Thị Lan`,
+          truth: `safe`,
+          clueExplain: `Thư phản hồi chính thức từ giáo viên Tin học sau khi em gửi bài thực hành thành công.`,
+          attachmentNote: ``
+        });
+      }
+      return list;
+    }
+
+    function getStep3Stats() {
+      var mails = getMailboxList();
+      var readCount = appState.readMailIds.length;
+      var safeCorrect = 0;
+      var spamCorrect = 0;
+      for (var i = 0; i < mails.length; i++) {
+        var m = mails[i];
+        var chosen = appState.mailClassifications[m.id];
+        if (chosen && chosen === m.truth) {
+          if (m.truth === `safe`) safeCorrect++;
+          if (m.truth === `spam`) spamCorrect++;
+        }
+      }
+      var passed = readCount >= 3 && safeCorrect >= 1 && spamCorrect >= 1;
+      return {
+        readCount: readCount,
+        safeCorrect: safeCorrect,
+        spamCorrect: spamCorrect,
+        passed: passed
+      };
+    }
+
+    // =========================================================================
+    // NAVIGATION & GLOBAL ACTIONS
+    // =========================================================================
+    function goToStep(stepNum) {
+      if (stepNum > appState.maxUnlockedStep) return;
+      appState.currentStep = stepNum;
+      if (stepNum === 4) {
+        appState.composeOpen = true;
+      } else if (stepNum === 3) {
+        appState.composeOpen = false;
+      }
+      if (stepNum === 5) {
+        appState.logoutConfirmPending = true;
+      } else {
+        appState.logoutConfirmPending = false;
+      }
+      renderApp();
+      persistState();
+    }
+
+    function handleResetAll(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">warning</span> Bấm lần nữa để xóa &amp; làm lại`;
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">restart_alt</span> Làm lại từ đầu`;
+      appState = createDefaultState();
+      renderApp();
+      persistState();
+    }
+
+    // =========================================================================
+    // STEP 1 HANDLERS (Tạo tài khoản - Hình 3.10)
+    // =========================================================================
+    function updateRegField(field, val) {
+      appState.account[field] = val;
+      if (appState.regErrors[field]) {
+        delete appState.regErrors[field];
+      }
+      if (field === `username`) {
+        var previewEl = document.getElementById(`reg-email-preview`);
+        if (previewEl) {
+          var clean = (val || ``).trim();
+          previewEl.textContent = clean ? `${clean}${DOMAIN_SUFFIX}` : `ten_dang_nhap${DOMAIN_SUFFIX}`;
+        }
+      }
+      if (field === `password`) {
+        refreshPasswordMeterDOM();
+      }
+      renderGuidanceSidebar();
+      persistState();
+    }
+
+    function updateRegConfirmPw(val) {
+      appState.regConfirmPassword = val;
+      if (appState.regErrors.confirmPassword) {
+        delete appState.regErrors.confirmPassword;
+      }
+      renderGuidanceSidebar();
+      persistState();
+    }
+
+    function updateParentConsent(checked) {
+      appState.account.parentConsent = !!checked;
+      if (appState.regErrors.parentConsent) {
+        delete appState.regErrors.parentConsent;
+      }
+      renderGuidanceSidebar();
+      persistState();
+    }
+
+    function toggleRegPasswordVis() {
+      appState.showPasswordReg = !appState.showPasswordReg;
+      renderStep1Workspace();
+    }
+
+    function fillDemoAccount() {
+      appState.account.lastName = `Nguyễn`;
+      appState.account.firstName = `Minh Anh`;
+      appState.account.username = `minhanh.6a`;
+      appState.account.password = `TinHoc6@2026`;
+      appState.regConfirmPassword = `TinHoc6@2026`;
+      appState.account.parentConsent = true;
+      appState.regErrors = {};
+      renderApp();
+      persistState();
+    }
+
+    function submitCreateAccount(evt) {
+      if (evt) evt.preventDefault();
+      var acc = appState.account;
+      var errors = {};
+
+      if (!(acc.lastName || ``).trim()) {
+        errors.lastName = `Em hãy nhập Họ và tên đệm.`;
+      }
+      if (!(acc.firstName || ``).trim()) {
+        errors.firstName = `Em hãy nhập Tên của em.`;
+      }
+      var unameErr = validateUsername(acc.username);
+      if (unameErr) {
+        errors.username = unameErr;
+      }
+      var rules = checkPasswordRules(acc.password);
+      if (countPasswordScore(rules) < 4) {
+        errors.password = `Mật khẩu chưa đủ mạnh (cần đạt đủ cả 4 tiêu chí bên dưới).`;
+      }
+      if ((appState.regConfirmPassword || ``) !== (acc.password || ``)) {
+        errors.confirmPassword = `Mật khẩu xác nhận chưa trùng khớp.`;
+      }
+      if (!acc.parentConsent) {
+        errors.parentConsent = `Em cần đánh dấu xác nhận đã có sự đồng ý của phụ huynh/giáo viên (quy định cho người dưới 15 tuổi).`;
+      }
+
+      appState.regErrors = errors;
+      if (Object.keys(errors).length > 0) {
+        renderApp();
+        return;
+      }
+
+      appState.account.username = acc.username.trim().toLowerCase();
+      appState.completedSteps.step1 = true;
+      if (appState.maxUnlockedStep < 2) appState.maxUnlockedStep = 2;
+      appState.currentStep = 2;
+      appState.loginDraft.emailInput = ``;
+      appState.loginDraft.passwordInput = ``;
+      appState.loginDraft.errorMsg = ``;
+      renderApp();
+      persistState();
+    }
+
+    function refreshPasswordMeterDOM() {
+      var rules = checkPasswordRules(appState.account.password);
+      var score = countPasswordScore(rules);
+      var segs = document.querySelectorAll(`.pw-segment`);
+      for (var i = 0; i < segs.length; i++) {
+        segs[i].className = `pw-segment`;
+        if (i < score) {
+          if (score <= 1) segs[i].classList.add(`is-weak`);
+          else if (score <= 3) segs[i].classList.add(`is-medium`);
+          else segs[i].classList.add(`is-strong`);
+        }
+      }
+      var labelEl = document.getElementById(`pw-strength-label`);
+      if (labelEl) {
+        if (!appState.account.password) labelEl.textContent = `Chưa nhập`;
+        else if (score <= 1) labelEl.textContent = `Yếu — rất dễ bị đoán`;
+        else if (score <= 3) labelEl.textContent = `Trung bình — cần thêm tiêu chí còn thiếu`;
+        else labelEl.textContent = `Mạnh — an toàn`;
+      }
+      var mapRules = [
+        { id: `pw-rule-len`, ok: rules.minLen },
+        { id: `pw-rule-case`, ok: rules.hasUpperLower },
+        { id: `pw-rule-digit`, ok: rules.hasDigit },
+        { id: `pw-rule-spec`, ok: rules.hasSpecial }
+      ];
+      for (var r = 0; r < mapRules.length; r++) {
+        var el = document.getElementById(mapRules[r].id);
+        if (el) {
+          el.className = mapRules[r].ok ? `pw-rule is-met` : `pw-rule`;
+          var icon = el.querySelector(`.material-symbols-outlined`);
+          if (icon) icon.textContent = mapRules[r].ok ? `check_circle` : `radio_button_unchecked`;
+        }
+      }
+    }
+
+    // =========================================================================
+    // STEP 2 HANDLERS (Đăng nhập - Hình 3.11)
+    // =========================================================================
+    function updateLoginField(field, val) {
+      appState.loginDraft[field] = val;
+      appState.loginDraft.errorMsg = ``;
+    }
+
+    function toggleLoginPasswordVis() {
+      appState.showPasswordLogin = !appState.showPasswordLogin;
+      renderStep2Workspace();
+    }
+
+    function quickFillLogin() {
+      appState.loginDraft.emailInput = `${appState.account.username}${DOMAIN_SUFFIX}`;
+      appState.loginDraft.passwordInput = appState.account.password;
+      appState.loginDraft.errorMsg = ``;
+      renderStep2Workspace();
+    }
+
+    function submitLogin(evt) {
+      if (evt) evt.preventDefault();
+      var expectedEmail = `${appState.account.username}${DOMAIN_SUFFIX}`;
+      var entered = (appState.loginDraft.emailInput || ``).trim().toLowerCase();
+      var enteredPw = appState.loginDraft.passwordInput || ``;
+
+      if (!entered) {
+        appState.loginDraft.errorMsg = `Em hãy nhập địa chỉ thư điện tử (ví dụ: ${expectedEmail}).`;
+        renderStep2Workspace();
+        return;
+      }
+      if (entered.indexOf(`@`) === -1) {
+        appState.loginDraft.errorMsg = `Địa chỉ thư cần có kí tự @ (hãy nhập đầy đủ ${expectedEmail}).`;
+        renderStep2Workspace();
+        return;
+      }
+      if (entered !== expectedEmail) {
+        appState.loginDraft.errorMsg = `Địa chỉ thư chưa khớp với tài khoản đã tạo ở Bước 1 (${expectedEmail}).`;
+        renderStep2Workspace();
+        return;
+      }
+      if (enteredPw !== appState.account.password) {
+        appState.loginDraft.errorMsg = `Mật khẩu chưa chính xác. Hãy kiểm tra lại chữ hoa/thường hoặc bật chế độ Hiện mật khẩu.`;
+        renderStep2Workspace();
+        return;
+      }
+
+      appState.loggedIn = true;
+      appState.completedSteps.step2 = true;
+      if (appState.maxUnlockedStep < 3) appState.maxUnlockedStep = 3;
+      appState.currentStep = 3;
+      appState.activeFolder = `inbox`;
+      appState.selectedMailId = null;
+      renderApp();
+      persistState();
+    }
+
+    // =========================================================================
+    // STEP 3 & 4 HANDLERS (Hộp thư đến & Soạn thư - Hình 3.12 & 3.13)
+    // =========================================================================
+    function switchFolder(folder) {
+      appState.activeFolder = folder;
+      appState.selectedMailId = null;
+      appState.composeOpen = false;
+      if (appState.currentStep === 4) {
+        appState.currentStep = 3;
+      }
+      renderApp();
+      persistState();
+    }
+
+    function updateSearchQuery(val) {
+      appState.searchQuery = val;
+      renderMailContentOnly();
+    }
+
+    function openMail(mailId) {
+      appState.selectedMailId = mailId;
+      if (appState.readMailIds.indexOf(mailId) === -1) {
+        appState.readMailIds.push(mailId);
+      }
+      checkStep3Completion();
+      renderApp();
+      persistState();
+    }
+
+    function closeMailDetail() {
+      appState.selectedMailId = null;
+      renderApp();
+      persistState();
+    }
+
+    function toggleStarMail(evt, mailId) {
+      if (evt) evt.stopPropagation();
+      var idx = appState.starredMailIds.indexOf(mailId);
+      if (idx === -1) {
+        appState.starredMailIds.push(mailId);
+      } else {
+        appState.starredMailIds.splice(idx, 1);
+      }
+      renderMailContentOnly();
+      persistState();
+    }
+
+    function classifyMail(mailId, choice) {
+      appState.mailClassifications[mailId] = choice;
+      if (choice === `spam` && appState.reportedSpamIds.indexOf(mailId) === -1) {
+        var mails = getMailboxList();
+        for (var i = 0; i < mails.length; i++) {
+          if (mails[i].id === mailId && mails[i].truth === `spam`) {
+            appState.reportedSpamIds.push(mailId);
+          }
+        }
+      } else if (choice === `safe`) {
+        var sIdx = appState.reportedSpamIds.indexOf(mailId);
+        if (sIdx !== -1) appState.reportedSpamIds.splice(sIdx, 1);
+      }
+      checkStep3Completion();
+      renderApp();
+      persistState();
+    }
+
+    function checkStep3Completion() {
+      var stats = getStep3Stats();
+      if (stats.passed) {
+        appState.completedSteps.step3 = true;
+        if (appState.maxUnlockedStep < 4) appState.maxUnlockedStep = 4;
+      }
+    }
+
+    function openComposeBox() {
+      if (appState.maxUnlockedStep < 4) {
+        appState.maxUnlockedStep = 4;
+      }
+      appState.currentStep = 4;
+      appState.composeOpen = true;
+      appState.compose.errorMsg = ``;
+      renderApp();
+      persistState();
+    }
+
+    function closeComposeBox() {
+      appState.composeOpen = false;
+      appState.currentStep = 3;
+      renderApp();
+      persistState();
+    }
+
+    function updateComposeField(field, val) {
+      appState.compose[field] = val;
+      appState.compose.errorMsg = ``;
+      renderGuidanceSidebar();
+    }
+
+    function pickRecipient(email) {
+      appState.compose.to = email;
+      appState.compose.errorMsg = ``;
+      var input = document.getElementById(`compose-to-input`);
+      if (input) input.value = email;
+      renderGuidanceSidebar();
+      persistState();
+    }
+
+    function insertPoliteTemplate() {
+      var fullName = `${appState.account.lastName} ${appState.account.firstName}`.trim() || `Học sinh lớp 6`;
+      if (!appState.compose.subject.trim()) {
+        appState.compose.subject = `Nộp bài thực hành Bài 8 - ${fullName}`;
+      }
+      appState.compose.body = `Em chào cô ạ,\n\nEm là ${fullName}. Em xin gửi cô bài thực hành Bài 8: Thư điện tử kèm tấm thiệp mẫu bên dưới ạ.\n\nEm cảm ơn cô nhiều ạ!\nTrân trọng,\n${fullName}`;
+      appState.compose.errorMsg = ``;
+      renderApp();
+      persistState();
+    }
+
+    function toggleAttachment(attId) {
+      var arr = appState.compose.attachmentIds;
+      var idx = arr.indexOf(attId);
+      if (idx === -1) {
+        arr.push(attId);
+      } else {
+        arr.splice(idx, 1);
+      }
+      appState.compose.errorMsg = ``;
+      renderApp();
+      persistState();
+    }
+
+    function submitSendMail(evt) {
+      if (evt) evt.preventDefault();
+      var toErr = validateRecipientEmail(appState.compose.to);
+      if (toErr) {
+        appState.compose.errorMsg = toErr;
+        renderStep3Or4Workspace();
+        return;
+      }
+      var subj = (appState.compose.subject || ``).trim();
+      if (subj.length < 4) {
+        appState.compose.errorMsg = `Chủ đề thư cần ngắn gọn nhưng rõ nghĩa (ít nhất 4 kí tự, không để trống).`;
+        renderStep3Or4Workspace();
+        return;
+      }
+      var body = (appState.compose.body || ``).trim();
+      if (body.length < 20) {
+        appState.compose.errorMsg = `Nội dung thư cần đầy đủ và lịch sự hơn (tối thiểu 20 kí tự, có lời chào và kết thư).`;
+        renderStep3Or4Workspace();
+        return;
+      }
+      if (appState.compose.attachmentIds.length === 0) {
+        appState.compose.errorMsg = `Em hãy chọn đính kèm ít nhất 01 tệp ảnh/thiệp mẫu bên dưới trước khi nhấn Gửi.`;
+        renderStep3Or4Workspace();
+        return;
+      }
+
+      var newSent = {
+        id: `sent_${Date.now()}`,
+        to: appState.compose.to.trim(),
+        subject: subj,
+        body: body,
+        attachmentIds: appState.compose.attachmentIds.slice(),
+        time: `Vừa gửi`
+      };
+      appState.sentMails.unshift(newSent);
+      appState.autoReplyReceived = true;
+      appState.completedSteps.step4 = true;
+      if (appState.maxUnlockedStep < 5) appState.maxUnlockedStep = 5;
+
+      // Reset compose & show Sent folder so student verifies sent item
+      appState.compose = { to: ``, subject: ``, body: ``, attachmentIds: [], errorMsg: `` };
+      appState.composeOpen = false;
+      appState.currentStep = 3;
+      appState.activeFolder = `sent`;
+      appState.selectedMailId = newSent.id;
+      appState.lastSentBanner = true;
+
+      renderApp();
+      persistState();
+    }
+
+    // =========================================================================
+    // STEP 5 HANDLERS (Đăng xuất an toàn)
+    // =========================================================================
+    function initiateLogout() {
+      appState.currentStep = 5;
+      appState.logoutConfirmPending = true;
+      appState.composeOpen = false;
+      renderApp();
+      persistState();
+    }
+
+    function cancelLogout() {
+      appState.logoutConfirmPending = false;
+      appState.currentStep = 3;
+      renderApp();
+      persistState();
+    }
+
+    function confirmSafeLogout() {
+      appState.loggedIn = false;
+      appState.logoutConfirmPending = false;
+      appState.completedSteps.step5 = true;
+      appState.currentStep = 5;
+      renderApp();
+      persistState();
+    }
+
+    function reloginAfterLogout() {
+      appState.currentStep = 2;
+      appState.loginDraft.emailInput = ``;
+      appState.loginDraft.passwordInput = ``;
+      appState.loginDraft.errorMsg = ``;
+      renderApp();
+      persistState();
+    }
+
+    // =========================================================================
+    // RENDER FUNCTIONS
+    // =========================================================================
+    function renderApp() {
+      renderStepper();
+      renderGuidanceSidebar();
+
+      if (appState.currentStep === 1) {
+        renderStep1Workspace();
+      } else if (appState.currentStep === 2) {
+        renderStep2Workspace();
+      } else if (appState.currentStep === 3 || appState.currentStep === 4) {
+        renderStep3Or4Workspace();
+      } else if (appState.currentStep === 5) {
+        renderStep5Workspace();
+      }
+    }
+
+    function renderStepper() {
+      var doneCount = getCompletedCount();
+      var tag = document.getElementById(`global-progress-tag`);
+      if (tag) {
+        tag.textContent = `Tiến độ: ${doneCount}/5 bước`;
+        tag.className = doneCount === 5 ? `status-tag is-safe` : `status-tag`;
+      }
+
+      for (var i = 1; i <= 5; i++) {
+        var tab = document.getElementById(`step-tab-${i}`);
+        var badge = document.getElementById(`step-badge-${i}`);
+        if (!tab || !badge) continue;
+        var isDone = !!appState.completedSteps[`step${i}`];
+        var isActive = appState.currentStep === i;
+        var isLocked = i > appState.maxUnlockedStep;
+
+        tab.disabled = isLocked;
+        tab.className = `step-btn`;
+        if (isActive) tab.classList.add(`is-active`);
+        if (isDone) tab.classList.add(`is-done`);
+        badge.innerHTML = isDone ? `<span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">check</span>` : `${i}`;
+      }
+    }
+
+    function renderStep1Workspace() {
+      var ws = document.getElementById(`sim-main-workspace`);
+      if (!ws) return;
+
+      var acc = appState.account;
+      var errs = acc && appState.regErrors ? appState.regErrors : {};
+      var rules = checkPasswordRules(acc.password);
+      var pwType = appState.showPasswordReg ? `text` : `password`;
+      var unamePreview = (acc.username || ``).trim() ? `${acc.username.trim()}${DOMAIN_SUFFIX}` : `ten_dang_nhap${DOMAIN_SUFFIX}`;
+
+      ws.innerHTML = `
+        <div class="sim-window-bar">
+          <div class="sim-window-title">
+            <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+            Bước 1: Tạo tài khoản thư điện tử giả lập
+          </div>
+          <span class="sim-window-tag">Đối chiếu SGK Hình 3.10</span>
+        </div>
+        <div class="sim-body">
+          <div class="inset inset-warning" role="note">
+            <div class="inset-title">
+              <span class="material-symbols-outlined" aria-hidden="true">family_restroom</span>
+              Quy định độ tuổi khi tạo tài khoản thư điện tử (Người dưới 15 tuổi)
+            </div>
+            <p>
+              Học sinh lớp 6 (khoảng 11–12 tuổi) thuộc nhóm <strong>người dưới 15 tuổi</strong>. Theo quy định bảo vệ trẻ em trên mạng và điều khoản của nhà cung cấp dịch vụ, khi lập tài khoản thư điện tử thật cần có <strong>sự đồng ý và giám sát của cha mẹ hoặc người giám hộ</strong>. Trong phòng máy hôm nay, em sử dụng hộp thư mô phỏng an toàn này để thực hành.
+            </p>
+          </div>
+
+          <form onsubmit="submitCreateAccount(event)" novalidate>
+            <div class="input-row-2">
+              <div class="field-group ${errs.lastName ? `has-error` : ``}">
+                <label class="field-label" for="reg-lastname">Họ và tên đệm</label>
+                <input class="text-input" id="reg-lastname" type="text" value="${escapeHtml(acc.lastName)}" oninput="updateRegField('lastName', this.value)" autocomplete="off">
+                ${errs.lastName ? `<span class="field-error">${escapeHtml(errs.lastName)}</span>` : ``}
+              </div>
+              <div class="field-group ${errs.firstName ? `has-error` : ``}">
+                <label class="field-label" for="reg-firstname">Tên</label>
+                <input class="text-input" id="reg-firstname" type="text" value="${escapeHtml(acc.firstName)}" oninput="updateRegField('firstName', this.value)" autocomplete="off">
+                ${errs.firstName ? `<span class="field-error">${escapeHtml(errs.firstName)}</span>` : ``}
+              </div>
+            </div>
+
+            <div class="field-group ${errs.username ? `has-error` : ``}">
+              <label class="field-label" for="reg-username">Tên người dùng (tên đăng nhập)</label>
+              <span class="field-hint">Dùng chữ cái không dấu, số, dấu chấm (.) hoặc gạch dưới (_). Địa chỉ của em sẽ là: <strong id="reg-email-preview">${escapeHtml(unamePreview)}</strong></span>
+              <div class="input-with-suffix">
+                <input class="text-input" id="reg-username" type="text" value="${escapeHtml(acc.username)}" oninput="updateRegField('username', this.value)" autocomplete="off">
+                <span class="input-suffix">${DOMAIN_SUFFIX}</span>
+              </div>
+              ${errs.username ? `<span class="field-error">${escapeHtml(errs.username)}</span>` : ``}
+            </div>
+
+            <div class="input-row-2">
+              <div class="field-group ${errs.password ? `has-error` : ``}">
+                <label class="field-label" for="reg-password">Mật khẩu mạnh</label>
+                <div class="input-with-btn">
+                  <input class="text-input" id="reg-password" type="${pwType}" value="${escapeHtml(acc.password)}" oninput="updateRegField('password', this.value)" autocomplete="new-password">
+                  <button type="button" class="btn btn-secondary" onclick="toggleRegPasswordVis()">
+                    <span class="material-symbols-outlined" aria-hidden="true">${appState.showPasswordReg ? `visibility_off` : `visibility`}</span>
+                    ${appState.showPasswordReg ? `Ẩn` : `Hiện`}
+                  </button>
+                </div>
+                ${errs.password ? `<span class="field-error">${escapeHtml(errs.password)}</span>` : ``}
+              </div>
+
+              <div class="field-group ${errs.confirmPassword ? `has-error` : ``}">
+                <label class="field-label" for="reg-confirm-pw">Xác nhận mật khẩu</label>
+                <input class="text-input" id="reg-confirm-pw" type="${pwType}" value="${escapeHtml(appState.regConfirmPassword || ``)}" oninput="updateRegConfirmPw(this.value)" autocomplete="new-password">
+                ${errs.confirmPassword ? `<span class="field-error">${escapeHtml(errs.confirmPassword)}</span>` : ``}
+              </div>
+            </div>
+
+            <div class="inset" style="margin-bottom: var(--space-md);">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-xs);">
+                <strong>Độ mạnh mật khẩu:</strong>
+                <span id="pw-strength-label"></span>
+              </div>
+              <div class="pw-meter-bar" aria-hidden="true">
+                <div class="pw-segment"></div>
+                <div class="pw-segment"></div>
+                <div class="pw-segment"></div>
+                <div class="pw-segment"></div>
+              </div>
+              <ul class="pw-rules">
+                <li class="pw-rule ${rules.minLen ? `is-met` : ``}" id="pw-rule-len">
+                  <span class="material-symbols-outlined" aria-hidden="true">${rules.minLen ? `check_circle` : `radio_button_unchecked`}</span>
+                  Ít nhất 8 kí tự
+                </li>
+                <li class="pw-rule ${rules.hasUpperLower ? `is-met` : ``}" id="pw-rule-case">
+                  <span class="material-symbols-outlined" aria-hidden="true">${rules.hasUpperLower ? `check_circle` : `radio_button_unchecked`}</span>
+                  Có cả chữ hoa và chữ thường
+                </li>
+                <li class="pw-rule ${rules.hasDigit ? `is-met` : ``}" id="pw-rule-digit">
+                  <span class="material-symbols-outlined" aria-hidden="true">${rules.hasDigit ? `check_circle` : `radio_button_unchecked`}</span>
+                  Có ít nhất 1 chữ số (0–9)
+                </li>
+                <li class="pw-rule ${rules.hasSpecial ? `is-met` : ``}" id="pw-rule-spec">
+                  <span class="material-symbols-outlined" aria-hidden="true">${rules.hasSpecial ? `check_circle` : `radio_button_unchecked`}</span>
+                  Có kí tự đặc biệt (@, #, !, $...)
+                </li>
+              </ul>
+            </div>
+
+            <div class="field-group ${errs.parentConsent ? `has-error` : ``}">
+              <label class="checkbox-row" for="reg-parent-consent">
+                <input type="checkbox" id="reg-parent-consent" ${acc.parentConsent ? `checked` : ``} onchange="updateParentConsent(this.checked)">
+                <span>
+                  <strong>Xác nhận quy định độ tuổi dưới 15:</strong> Em đã đọc thông báo trên và có sự đồng ý của phụ huynh (hoặc giáo viên hướng dẫn trong giờ thực hành) để tạo tài khoản giả lập này.
+                </span>
+              </label>
+              ${errs.parentConsent ? `<span class="field-error">${escapeHtml(errs.parentConsent)}</span>` : ``}
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-md);">
+              <button type="submit" class="btn">
+                <span class="material-symbols-outlined" aria-hidden="true">how_to_reg</span>
+                Tạo tài khoản giả lập
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="fillDemoAccount()">
+                <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
+                Điền dữ liệu mẫu gợi ý
+              </button>
+            </div>
+          </form>
+        </div>
+      `;
+      refreshPasswordMeterDOM();
+    }
+
+    function renderStep2Workspace() {
+      var ws = document.getElementById(`sim-main-workspace`);
+      if (!ws) return;
+
+      var fullEmail = `${appState.account.username}${DOMAIN_SUFFIX}`;
+      var pwType = appState.showPasswordLogin ? `text` : `password`;
+      var err = appState.loginDraft.errorMsg;
+
+      ws.innerHTML = `
+        <div class="sim-window-bar">
+          <div class="sim-window-title">
+            <span class="material-symbols-outlined" aria-hidden="true">login</span>
+            Bước 2: Đăng nhập vào hộp thư điện tử
+          </div>
+          <span class="sim-window-tag">Đối chiếu SGK Hình 3.11</span>
+        </div>
+        <div class="sim-body">
+          <div class="inset inset-positive">
+            <div class="inset-title">
+              <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+              Tạo tài khoản giả lập thành công!
+            </div>
+            <p>
+              Địa chỉ thư mới của em là <strong>${escapeHtml(fullEmail)}</strong>. Bây giờ hãy thực hành nhập lại đúng địa chỉ thư và mật khẩu để đăng nhập vào Hộp thư đến.
+            </p>
+          </div>
+
+          <form onsubmit="submitLogin(event)" novalidate style="max-width: 520px;">
+            <div class="field-group ${err ? `has-error` : ``}">
+              <label class="field-label" for="login-email">Địa chỉ thư điện tử</label>
+              <span class="field-hint">Nhập đầy đủ địa chỉ có kí tự @ (ví dụ: ${escapeHtml(fullEmail)})</span>
+              <input class="text-input" id="login-email" type="text" value="${escapeHtml(appState.loginDraft.emailInput)}" oninput="updateLoginField('emailInput', this.value)" autocomplete="off">
+            </div>
+
+            <div class="field-group ${err ? `has-error` : ``}">
+              <label class="field-label" for="login-password">Mật khẩu</label>
+              <div class="input-with-btn">
+                <input class="text-input" id="login-password" type="${pwType}" value="${escapeHtml(appState.loginDraft.passwordInput)}" oninput="updateLoginField('passwordInput', this.value)" autocomplete="current-password">
+                <button type="button" class="btn btn-secondary" onclick="toggleLoginPasswordVis()">
+                  <span class="material-symbols-outlined" aria-hidden="true">${appState.showPasswordLogin ? `visibility_off` : `visibility`}</span>
+                  ${appState.showPasswordLogin ? `Ẩn` : `Hiện`}
+                </button>
+              </div>
+            </div>
+
+            ${err ? `<div class="inset inset-error" role="alert"><strong>Không thể đăng nhập:</strong> ${escapeHtml(err)}</div>` : ``}
+
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-md);">
+              <button type="submit" class="btn">
+                <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+                Đăng nhập hộp thư
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="quickFillLogin()">
+                Điền nhanh thông tin vừa tạo
+              </button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    function renderStep3Or4Workspace() {
+      var ws = document.getElementById(`sim-main-workspace`);
+      if (!ws) return;
+
+      if (!appState.loggedIn) {
+        ws.innerHTML = `
+          <div class="sim-window-bar">
+            <div class="sim-window-title">
+              <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+              Phiên đăng nhập đã đóng
+            </div>
+            <span class="sim-window-tag">Chưa đăng nhập</span>
+          </div>
+          <div class="sim-body">
+            <div class="inset inset-warning">
+              <div class="inset-title">
+                <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                Em đã đăng xuất an toàn khỏi hộp thư
+              </div>
+              <p>Để tiếp tục xem hộp thư đến hoặc soạn thư mới, em cần đăng nhập lại tài khoản của mình.</p>
+            </div>
+            <button type="button" class="btn" onclick="reloginAfterLogout()">
+              <span class="material-symbols-outlined" aria-hidden="true">login</span>
+              Đi tới Bước 2: Đăng nhập lại
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      var fullEmail = `${appState.account.username}${DOMAIN_SUFFIX}`;
+      var initialLetter = ((appState.account.firstName || appState.account.username || `H`).trim().charAt(0) || `H`).toUpperCase();
+      var fullName = `${appState.account.lastName} ${appState.account.firstName}`.trim() || appState.account.username;
+      var mails = getMailboxList();
+      var unreadCount = 0;
+      for (var i = 0; i < mails.length; i++) {
+        if (appState.readMailIds.indexOf(mails[i].id) === -1 && appState.reportedSpamIds.indexOf(mails[i].id) === -1) {
+          unreadCount++;
+        }
+      }
+
+      var figTag = appState.composeOpen ? `Đối chiếu SGK Hình 3.13 (Soạn thư)` : `Đối chiếu SGK Hình 3.12 (Hộp thư đến)`;
+
+      ws.innerHTML = `
+        <div class="sim-window-bar">
+          <div class="sim-window-title">
+            <span class="material-symbols-outlined" aria-hidden="true">inbox</span>
+            ${appState.composeOpen ? `Bước 4: Soạn và gửi thư mới` : `Bước 3: Hộp thư đến mô phỏng`}
+          </div>
+          <span class="sim-window-tag">${figTag}</span>
+        </div>
+
+        <div class="gmail-shell">
+          <div class="gmail-topbar">
+            <div class="gmail-brand">
+              <span class="material-symbols-outlined" style="color:var(--error);" aria-hidden="true">mail</span>
+              <span>Gmail Mô phỏng</span>
+            </div>
+
+            <div class="gmail-search">
+              <span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <input type="text" aria-label="Tìm kiếm trong thư" value="${escapeHtml(appState.searchQuery)}" oninput="updateSearchQuery(this.value)" placeholder="Tìm người gửi hoặc chủ đề...">
+            </div>
+
+            <div class="gmail-account-area">
+              <span class="avatar-box" aria-hidden="true">${escapeHtml(initialLetter)}</span>
+              <div class="account-meta">
+                <span class="account-name">${escapeHtml(fullName)}</span>
+                <span class="account-email">${escapeHtml(fullEmail)}</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="initiateLogout()">
+                <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+                Đăng xuất
+              </button>
+            </div>
+          </div>
+
+          <div class="gmail-main-grid">
+            <aside class="gmail-sidebar" aria-label="Thư mục hộp thư">
+              <button type="button" class="btn compose-cta" onclick="openComposeBox()">
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                Soạn thư
+              </button>
+
+              <button type="button" class="folder-btn ${appState.activeFolder === `inbox` && !appState.composeOpen ? `is-active` : ``}" onclick="switchFolder('inbox')">
+                <span class="folder-left">
+                  <span class="material-symbols-outlined" aria-hidden="true">inbox</span>
+                  Hộp thư đến
+                </span>
+                <span class="folder-count">${unreadCount}</span>
+              </button>
+
+              <button type="button" class="folder-btn ${appState.activeFolder === `starred` && !appState.composeOpen ? `is-active` : ``}" onclick="switchFolder('starred')">
+                <span class="folder-left">
+                  <span class="material-symbols-outlined" aria-hidden="true">star</span>
+                  Có gắn dấu sao
+                </span>
+                <span class="folder-count">${appState.starredMailIds.length}</span>
+              </button>
+
+              <button type="button" class="folder-btn ${appState.activeFolder === `sent` && !appState.composeOpen ? `is-active` : ``}" onclick="switchFolder('sent')">
+                <span class="folder-left">
+                  <span class="material-symbols-outlined" aria-hidden="true">send</span>
+                  Đã gửi
+                </span>
+                <span class="folder-count">${appState.sentMails.length}</span>
+              </button>
+
+              <button type="button" class="folder-btn ${appState.activeFolder === `spam` && !appState.composeOpen ? `is-active` : ``}" onclick="switchFolder('spam')">
+                <span class="folder-left">
+                  <span class="material-symbols-outlined" aria-hidden="true">report</span>
+                  Thư rác
+                </span>
+                <span class="folder-count">${appState.reportedSpamIds.length}</span>
+              </button>
+            </aside>
+
+            <div class="gmail-content" id="gmail-content-pane"></div>
+          </div>
+        </div>
+      `;
+
+      renderMailContentOnly();
+    }
+
+    function renderMailContentOnly() {
+      var pane = document.getElementById(`gmail-content-pane`);
+      if (!pane) return;
+
+      if (appState.composeOpen) {
+        renderComposePane(pane);
+        return;
+      }
+
+      if (appState.selectedMailId) {
+        renderMailDetailPane(pane, appState.selectedMailId);
+        return;
+      }
+
+      var allMails = getMailboxList();
+      var query = (appState.searchQuery || ``).trim().toLowerCase();
+      var items = [];
+
+      if (appState.activeFolder === `sent`) {
+        for (var s = 0; s < appState.sentMails.length; s++) {
+          var sm = appState.sentMails[s];
+          if (!query || sm.to.toLowerCase().indexOf(query) !== -1 || sm.subject.toLowerCase().indexOf(query) !== -1) {
+            items.push({ type: `sent`, data: sm });
+          }
+        }
+      } else {
+        for (var i = 0; i < allMails.length; i++) {
+          var m = allMails[i];
+          var isSpamReported = appState.reportedSpamIds.indexOf(m.id) !== -1;
+          var isStarred = appState.starredMailIds.indexOf(m.id) !== -1;
+
+          if (appState.activeFolder === `inbox` && isSpamReported) continue;
+          if (appState.activeFolder === `spam` && !isSpamReported) continue;
+          if (appState.activeFolder === `starred` && !isStarred) continue;
+
+          if (query) {
+            var hay = `${m.senderName} ${m.senderEmail} ${m.subject} ${m.snippet}`.toLowerCase();
+            if (hay.indexOf(query) === -1) continue;
+          }
+          items.push({ type: `inbox`, data: m });
+        }
+      }
+
+      var folderTitles = {
+        inbox: `Hộp thư đến — Bấm vào từng thư để đọc và nhận diện thư hợp lệ / thư rác`,
+        starred: `Thư có gắn dấu sao`,
+        sent: `Thư đã gửi của em`,
+        spam: `Thư mục Thư rác (các thư lừa đảo em đã báo cáo)`
+      };
+
+      var html = `
+        <div class="mail-toolbar">
+          <strong>${folderTitles[appState.activeFolder] || `Danh sách thư`}</strong>
+          ${appState.completedSteps.step3 && !appState.completedSteps.step4 ? `
+            <button type="button" class="btn btn-sm" onclick="openComposeBox()">
+              Tiếp tục Bước 4: Soạn thư
+            </button>
+          ` : ``}
+        </div>
+      `;
+
+      if (items.length === 0) {
+        var emptyReason = `Chưa có thư nào trong mục này.`;
+        if (appState.activeFolder === `sent`) emptyReason = `Em chưa gửi bức thư nào. Hãy bấm nút "Soạn thư" bên trái để thực hành viết và gửi thư.`;
+        if (appState.activeFolder === `spam`) emptyReason = `Chưa có thư rác nào được chuyển vào đây. Hãy mở đọc các thư trong Hộp thư đến để tìm và báo cáo thư lừa đảo.`;
+        if (appState.activeFolder === `starred`) emptyReason = `Em có thể bấm vào biểu tượng ngôi sao bên cạnh thư quan trọng để đánh dấu.`;
+
+        html += `
+          <div style="padding: var(--space-xl); color: var(--on-surface-variant);">
+            <p style="margin:0 0 var(--space-sm);">${emptyReason}</p>
+            ${appState.activeFolder === `sent` ? `<button type="button" class="btn btn-sm" onclick="openComposeBox()">Mở khung Soạn thư</button>` : `<button type="button" class="btn btn-secondary btn-sm" onclick="switchFolder('inbox')">Quay về Hộp thư đến</button>`}
+          </div>
+        `;
+        pane.innerHTML = html;
+        return;
+      }
+
+      html += `<ul class="mail-list">`;
+      for (var k = 0; k < items.length; k++) {
+        var item = items[k];
+        if (item.type === `sent`) {
+          var sd = item.data;
+          html += `
+            <li class="mail-row" tabindex="0" onclick="openMail('${sd.id}')" onkeydown="if(event.key==='Enter')openMail('${sd.id}')">
+              <span class="material-symbols-outlined" aria-hidden="true">send</span>
+              <span class="mail-sender">Đến: ${escapeHtml(sd.to)}</span>
+              <span class="mail-summary">
+                <span class="mail-subject">${escapeHtml(sd.subject)}</span>
+                <span class="mail-snippet">— Đính kèm ${sd.attachmentIds.length} tệp</span>
+              </span>
+              <span class="mail-meta-right">
+                <span class="status-tag is-safe">Đã gửi</span>
+                <span>${escapeHtml(sd.time)}</span>
+              </span>
+            </li>
+          `;
+        } else {
+          var md = item.data;
+          var isUnread = appState.readMailIds.indexOf(md.id) === -1;
+          var starred = appState.starredMailIds.indexOf(md.id) !== -1;
+          var clsChoice = appState.mailClassifications[md.id];
+          var badgeHtml = ``;
+          if (clsChoice) {
+            var isRight = clsChoice === md.truth;
+            badgeHtml = clsChoice === `safe`
+              ? `<span class="status-tag is-safe">${isRight ? `Đã nhận diện: Hợp lệ` : `Đánh dấu: Hợp lệ`}</span>`
+              : `<span class="status-tag is-spam">${isRight ? `Đã báo cáo: Thư rác` : `Đánh dấu: Thư rác`}</span>`;
+          }
+
+          html += `
+            <li class="mail-row ${isUnread ? `is-unread` : ``}" tabindex="0" onclick="openMail('${md.id}')" onkeydown="if(event.key==='Enter')openMail('${md.id}')">
+              <button type="button" class="mail-star-btn ${starred ? `is-starred` : ``}" aria-label="Gắn dấu sao cho thư ${escapeHtml(md.subject)}" onclick="toggleStarMail(event, '${md.id}')">
+                <span class="material-symbols-outlined" aria-hidden="true">${starred ? `star` : `star_border`}</span>
+              </button>
+              <span class="mail-sender">${escapeHtml(md.senderName)}</span>
+              <span class="mail-summary">
+                <span class="mail-subject">${escapeHtml(md.subject)}</span>
+                <span class="mail-snippet">— ${escapeHtml(md.snippet)}</span>
+              </span>
+              <span class="mail-meta-right">
+                ${badgeHtml}
+                <span>${escapeHtml(md.time)}</span>
+              </span>
+            </li>
+          `;
+        }
+      }
+      html += `</ul>`;
+      pane.innerHTML = html;
+    }
+
+    function renderMailDetailPane(pane, mailId) {
+      // Check sent mails first
+      for (var s = 0; s < appState.sentMails.length; s++) {
+        if (appState.sentMails[s].id === mailId) {
+          var sd = appState.sentMails[s];
+          var attHtml = ``;
+          for (var a = 0; a < sd.attachmentIds.length; a++) {
+            var attObj = findAttachmentById(sd.attachmentIds[a]);
+            if (attObj) {
+              attHtml += `
+                <div class="attach-card is-selected" style="cursor:default;">
+                  <div class="attach-preview">${attObj.svgMarkup}</div>
+                  <span class="attach-name">${escapeHtml(attObj.filename)}</span>
+                  <span class="attach-size">${escapeHtml(attObj.sizeLabel)}</span>
+                </div>
+              `;
+            }
+          }
+          pane.innerHTML = `
+            <div class="mail-toolbar">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="closeMailDetail()">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                Quay lại danh sách
+              </button>
+              <button type="button" class="btn btn-sm" onclick="initiateLogout()">
+                Chuyển sang Bước 5: Đăng xuất an toàn
+              </button>
+            </div>
+            <div class="mail-detail">
+              ${appState.lastSentBanner ? `
+                <div class="inset inset-positive">
+                  <div class="inset-title">
+                    <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                    Gửi thư thành công! (Hoàn thành Bước 4)
+                  </div>
+                  <p>Thư của em đã được lưu vào mục <strong>Đã gửi</strong>. Cô giáo cũng vừa gửi lại một thư phản hồi vào <strong>Hộp thư đến</strong>. Bây giờ em có thể bấm <strong>Đăng xuất</strong> ở góc trên hoặc nút bên trên để sang Bước 5.</p>
+                </div>
+              ` : ``}
+              <h2 class="mail-detail-subject">${escapeHtml(sd.subject)}</h2>
+              <div class="mail-detail-header">
+                <div>
+                  <strong>Từ:</strong> ${escapeHtml(appState.account.username + DOMAIN_SUFFIX)}<br>
+                  <strong>Đến:</strong> ${escapeHtml(sd.to)}
+                </div>
+                <span class="status-tag is-safe">${escapeHtml(sd.time)}</span>
+              </div>
+              <div class="mail-detail-body">${escapeHtml(sd.body)}</div>
+              <div>
+                <strong>Tệp đã đính kèm (${sd.attachmentIds.length}):</strong>
+                <div class="attachment-grid" style="margin-top: var(--space-xs);">${attHtml}</div>
+              </div>
+            </div>
+          `;
+          appState.lastSentBanner = false;
+          return;
+        }
+      }
+
+      // Otherwise find in inbox mails
+      var mails = getMailboxList();
+      var m = null;
+      for (var i = 0; i < mails.length; i++) {
+        if (mails[i].id === mailId) {
+          m = mails[i];
+          break;
+        }
+      }
+      if (!m) {
+        appState.selectedMailId = null;
+        renderMailContentOnly();
+        return;
+      }
+
+      var chosen = appState.mailClassifications[m.id];
+      var feedbackHtml = ``;
+      if (chosen) {
+        var isCorrect = chosen === m.truth;
+        feedbackHtml = `
+          <div class="inset ${isCorrect ? `inset-positive` : `inset-error`}" style="margin-top: var(--space-md); margin-bottom: 0;">
+            <div class="inset-title">
+              <span class="material-symbols-outlined" aria-hidden="true">${isCorrect ? `check_circle` : `error`}</span>
+              ${isCorrect ? `Nhận diện chính xác!` : `Chưa chính xác — Em hãy kiểm tra kĩ lại nhé!`}
+            </div>
+            <p>${escapeHtml(m.clueExplain)}</p>
+          </div>
+        `;
+      }
+
+      pane.innerHTML = `
+        <div class="mail-toolbar">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="closeMailDetail()">
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+            Quay lại danh sách
+          </button>
+          <span class="status-tag">${escapeHtml(m.time)}</span>
+        </div>
+
+        <div class="mail-detail">
+          <h2 class="mail-detail-subject">${escapeHtml(m.subject)}</h2>
+          <div class="mail-detail-header">
+            <div>
+              <strong>Người gửi:</strong> ${escapeHtml(m.senderName)}<br>
+              <strong>Địa chỉ thư:</strong> <code>&lt;${escapeHtml(m.senderEmail)}&gt;</code>
+            </div>
+            <span class="status-tag">Đến: ${escapeHtml(appState.account.username + DOMAIN_SUFFIX)}</span>
+          </div>
+
+          <div class="mail-detail-body">${escapeHtml(m.body)}</div>
+
+          ${m.attachmentNote ? `
+            <div class="inset">
+              <strong><span class="material-symbols-outlined" aria-hidden="true">attach_file</span> ${escapeHtml(m.attachmentNote)}</strong>
+            </div>
+          ` : ``}
+
+          <div class="safety-check-box">
+            <strong>Kiểm tra an toàn hộp thư: Em nhận diện bức thư này là loại nào?</strong>
+            <div class="safety-actions">
+              <button type="button" class="btn ${chosen === `safe` ? `` : `btn-secondary`}" onclick="classifyMail('${m.id}', 'safe')">
+                <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+                Thư học tập / Hợp lệ
+              </button>
+              <button type="button" class="btn ${chosen === `spam` ? `btn-danger` : `btn-secondary`}" onclick="classifyMail('${m.id}', 'spam')">
+                <span class="material-symbols-outlined" aria-hidden="true">report</span>
+                Thư rác / Lừa đảo (Báo cáo)
+              </button>
+            </div>
+            ${feedbackHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function findAttachmentById(attId) {
+      for (var i = 0; i < SAMPLE_ATTACHMENTS.length; i++) {
+        if (SAMPLE_ATTACHMENTS[i].id === attId) return SAMPLE_ATTACHMENTS[i];
+      }
+      return null;
+    }
+
+    function renderComposePane(pane) {
+      var c = appState.compose;
+      var chipHtml = ``;
+      for (var i = 0; i < SAMPLE_RECIPIENTS.length; i++) {
+        var r = SAMPLE_RECIPIENTS[i];
+        chipHtml += `<button type="button" class="chip-btn" onclick="pickRecipient('${r.email}')">${escapeHtml(r.label)}: ${escapeHtml(r.email)}</button>`;
+      }
+
+      var attCardsHtml = ``;
+      for (var a = 0; a < SAMPLE_ATTACHMENTS.length; a++) {
+        var att = SAMPLE_ATTACHMENTS[a];
+        var selected = c.attachmentIds.indexOf(att.id) !== -1;
+        attCardsHtml += `
+          <button type="button" class="attach-card ${selected ? `is-selected` : ``}" onclick="toggleAttachment('${att.id}')" aria-pressed="${selected ? `true` : `false`}">
+            <div class="attach-preview">${att.svgMarkup}</div>
+            <span class="attach-name">${escapeHtml(att.filename)}</span>
+            <span class="attach-size">${escapeHtml(att.desc)} · ${escapeHtml(att.sizeLabel)}</span>
+            <span class="status-tag ${selected ? `is-safe` : ``}">${selected ? `Đã đính kèm` : `Bấm để chọn`}</span>
+          </button>
+        `;
+      }
+
+      pane.innerHTML = `
+        <div class="compose-box">
+          <div class="compose-titlebar">
+            <span>Thư mới (SGK Hình 3.13)</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeComposeBox()">Đóng</button>
+          </div>
+          <form class="compose-fields" onsubmit="submitSendMail(event)" novalidate>
+            <div class="field-group">
+              <label class="field-label" for="compose-to-input">Đến (Địa chỉ người nhận)</label>
+              <span class="field-hint">Nhập địa chỉ hợp lệ có kí tự <strong>@</strong> hoặc bấm chọn nhanh người nhận trong lớp:</span>
+              <input class="text-input" id="compose-to-input" type="text" value="${escapeHtml(c.to)}" oninput="updateComposeField('to', this.value)" autocomplete="off">
+              <div class="quick-recipients">${chipHtml}</div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="compose-subject-input">Chủ đề</label>
+              <span class="field-hint">Viết ngắn gọn, nêu rõ nội dung chính của bức thư.</span>
+              <input class="text-input" id="compose-subject-input" type="text" value="${escapeHtml(c.subject)}" oninput="updateComposeField('subject', this.value)" autocomplete="off">
+            </div>
+
+            <div class="field-group">
+              <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--space-xs); margin-bottom:var(--space-xs);">
+                <label class="field-label" for="compose-body-input" style="margin-bottom:0;">Nội dung thư</label>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="insertPoliteTemplate()">
+                  <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
+                  Chèn khung thư lịch sự gợi ý
+                </button>
+              </div>
+              <textarea class="text-area" id="compose-body-input" oninput="updateComposeField('body', this.value)">${escapeHtml(c.body)}</textarea>
+            </div>
+
+            <div class="attachment-picker">
+              <strong>
+                <span class="material-symbols-outlined" aria-hidden="true">attach_file</span>
+                Đính kèm tệp ảnh / thiệp mẫu (chọn ít nhất 1 tệp):
+              </strong>
+              <div class="attachment-grid">${attCardsHtml}</div>
+            </div>
+
+            ${c.errorMsg ? `<div class="inset inset-error" role="alert"><strong>Chưa thể gửi thư:</strong> ${escapeHtml(c.errorMsg)}</div>` : ``}
+
+            <div style="display:flex; flex-wrap:wrap; gap:var(--space-md);">
+              <button type="submit" class="btn">
+                <span class="material-symbols-outlined" aria-hidden="true">send</span>
+                Gửi thư
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="closeComposeBox()">Hủy &amp; quay lại Hộp thư đến</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    function renderStep5Workspace() {
+      var ws = document.getElementById(`sim-main-workspace`);
+      if (!ws) return;
+
+      var fullEmail = `${appState.account.username}${DOMAIN_SUFFIX}`;
+      var fullName = `${appState.account.lastName} ${appState.account.firstName}`.trim() || appState.account.username;
+
+      if (appState.loggedIn && appState.logoutConfirmPending) {
+        ws.innerHTML = `
+          <div class="sim-window-bar">
+            <div class="sim-window-title">
+              <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+              Bước 5: Đăng xuất an toàn khỏi hộp thư
+            </div>
+            <span class="sim-window-tag">Bảo vệ thông tin cá nhân</span>
+          </div>
+          <div class="sim-body">
+            <div class="inset inset-warning">
+              <div class="inset-title">
+                <span class="material-symbols-outlined" aria-hidden="true">computer</span>
+                Cẩn trọng khi sử dụng máy tính dùng chung ở phòng máy!
+              </div>
+              <p>
+                Hiện tại tài khoản <strong>${escapeHtml(fullEmail)}</strong> vẫn đang trong trạng thái đăng nhập. Nếu em chỉ đóng cửa sổ hoặc đứng dậy ra về, bạn ngồi ca sau có thể đọc trộm thư hoặc gửi thư mạo danh em.
+              </p>
+            </div>
+
+            <p>Hãy xác nhận <strong>Đăng xuất an toàn</strong> để hoàn tất bài thực hành:</p>
+            <div style="display:flex; flex-wrap:wrap; gap:var(--space-md);">
+              <button type="button" class="btn" onclick="confirmSafeLogout()">
+                <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                Xác nhận Đăng xuất an toàn
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="cancelLogout()">
+                Quay lại Hộp thư đến
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Logged out completion report
+      var stats = getStep3Stats();
+      ws.innerHTML = `
+        <div class="sim-window-bar">
+          <div class="sim-window-title">
+            <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
+            Hoàn thành thực hành Bài 8: Thư điện tử
+          </div>
+          <span class="sim-window-tag">Đã đăng xuất an toàn</span>
+        </div>
+        <div class="sim-body">
+          <div class="inset inset-positive">
+            <div class="inset-title">
+              <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+              Chúc mừng ${escapeHtml(fullName)}! Em đã đăng xuất an toàn khỏi ${escapeHtml(fullEmail)}.
+            </div>
+            <p>
+              Phiên làm việc trên máy tính phòng thực hành đã được khóa lại an toàn. Em có thể xem bảng tổng kết kỹ năng bên dưới.
+            </p>
+          </div>
+
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th>Thao tác thực hành</th>
+                <th>Kết quả đạt được</th>
+                <th>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1. Tạo tài khoản &amp; xác nhận quy định dưới 15 tuổi</td>
+                <td>${escapeHtml(fullEmail)} (mật khẩu mạnh)</td>
+                <td><span class="status-tag is-safe">Đạt</span></td>
+              </tr>
+              <tr>
+                <td>2. Đăng nhập hộp thư giả lập</td>
+                <td>Đăng nhập đúng tên &amp; mật khẩu</td>
+                <td><span class="status-tag is-safe">Đạt</span></td>
+              </tr>
+              <tr>
+                <td>3. Đọc và phân loại thư hợp lệ / thư lừa đảo</td>
+                <td>Đã đọc ${stats.readCount} thư · Đúng ${stats.safeCorrect} thư hợp lệ, ${stats.spamCorrect} thư rác</td>
+                <td><span class="status-tag is-safe">Đạt</span></td>
+              </tr>
+              <tr>
+                <td>4. Soạn thư lịch sự &amp; đính kèm tệp mẫu</td>
+                <td>Đã gửi ${appState.sentMails.length} thư có địa chỉ @ và tệp đính kèm</td>
+                <td><span class="status-tag is-safe">Đạt</span></td>
+              </tr>
+              <tr>
+                <td>5. Đăng xuất an toàn</td>
+                <td>Đã thoát khỏi phiên đăng nhập phòng máy</td>
+                <td><span class="status-tag is-safe">Đạt</span></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="display:flex; flex-wrap:wrap; gap:var(--space-md);">
+            <button type="button" class="btn" onclick="reloginAfterLogout()">
+              <span class="material-symbols-outlined" aria-hidden="true">login</span>
+              Đăng nhập lại để xem hộp thư
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGuidanceSidebar() {
+      var sb = document.getElementById(`guidance-sidebar`);
+      if (!sb) return;
+
+      var step = appState.currentStep;
+      var html = ``;
+
+      if (step === 1) {
+        var acc = appState.account;
+        var rules = checkPasswordRules(acc.password);
+        var strongOk = countPasswordScore(rules) === 4;
+        var matchOk = !!(acc.password && (appState.regConfirmPassword || ``) === acc.password);
+        var unameOk = !validateUsername(acc.username);
+        var nameOk = !!((acc.lastName || ``).trim() && (acc.firstName || ``).trim());
+
+        html = `
+          <h2 class="aside-heading">Tiêu chí Bước 1 (Hình 3.10)</h2>
+          <ul class="checklist-ul">
+            <li>
+              <span class="material-symbols-outlined ${nameOk ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${nameOk ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Nhập đầy đủ Họ đệm và Tên</span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined ${unameOk ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${unameOk ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Tên đăng nhập hợp lệ (4–24 kí tự, không dấu)</span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined ${strongOk ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${strongOk ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Mật khẩu mạnh đủ 4 tiêu chí bảo mật</span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined ${matchOk ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${matchOk ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Xác nhận mật khẩu trùng khớp</span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined ${acc.parentConsent ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${acc.parentConsent ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Xác nhận đồng ý của phụ huynh (dưới 15 tuổi)</span>
+            </li>
+          </ul>
+          <div class="inset" style="margin-top: var(--space-md); margin-bottom: 0;">
+            <strong>Ghi nhớ SGK:</strong> Không dùng ngày sinh hay dãy số dễ đoán (như <code>12345678</code>) làm mật khẩu.
+          </div>
+        `;
+      } else if (step === 2) {
+        html = `
+          <h2 class="aside-heading">Tiêu chí Bước 2 (Hình 3.11)</h2>
+          <p style="margin-top:0;">Em hãy dùng đúng tài khoản giả lập vừa tạo để đăng nhập:</p>
+          <div class="inset">
+            <strong>Địa chỉ thư:</strong><br>
+            <code>${escapeHtml(appState.account.username + DOMAIN_SUFFIX)}</code>
+          </div>
+          <ul class="checklist-ul">
+            <li>
+              <span class="material-symbols-outlined ${appState.completedSteps.step2 ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${appState.completedSteps.step2 ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Nhập đúng địa chỉ có kí tự @ và mật khẩu</span>
+            </li>
+          </ul>
+        `;
+      } else if (step === 3) {
+        var stats = getStep3Stats();
+        html = `
+          <h2 class="aside-heading">Tiêu chí Bước 3 (Hình 3.12)</h2>
+          <ul class="checklist-ul">
+            <li>
+              <span class="material-symbols-outlined ${stats.readCount >= 3 ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${stats.readCount >= 3 ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Mở đọc ít nhất 3 bức thư (${stats.readCount}/3)</span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined ${stats.safeCorrect >= 1 ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${stats.safeCorrect >= 1 ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Nhận diện đúng thư học tập hợp lệ (${stats.safeCorrect} thư)</span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined ${stats.spamCorrect >= 1 ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${stats.spamCorrect >= 1 ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Nhận diện và báo cáo thư rác/lừa đảo (${stats.spamCorrect} thư)</span>
+            </li>
+          </ul>
+          <div class="inset inset-warning" style="margin-top: var(--space-md); margin-bottom: 0;">
+            <strong>Mẹo nhận diện lừa đảo:</strong> Cảnh giác tên miền giả mạo (ví dụ <code>gmai1</code> dùng số 1), hứa tặng quà miễn phí hoặc đòi hỏi mật khẩu!
+          </div>
+          ${stats.passed ? `
+            <button type="button" class="btn" style="width:100%; margin-top: var(--space-md);" onclick="openComposeBox()">
+              <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+              Sang Bước 4: Soạn thư mới
+            </button>
+          ` : ``}
+        `;
+      } else if (step === 4) {
+        var c = appState.compose;
+        var toOk = !validateRecipientEmail(c.to);
+        var subjOk = (c.subject || ``).trim().length >= 4;
+        var bodyOk = (c.body || ``).trim().length >= 20;
+        var attOk = c.attachmentIds.length >= 1;
+        html = `
+          <h2 class="aside-heading">Tiêu chí Bước 4 (Hình 3.13)</h2>
+          <ul class="checklist-ul">
+            <li>
+              <span class="material-symbols-outlined ${toOk ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${toOk ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Địa chỉ người nhận hợp lệ có kí tự @</span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined ${subjOk ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${subjOk ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Chủ đề ngắn gọn, rõ nội dung</span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined ${bodyOk ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${bodyOk ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Nội dung lịch sự (có lời chào và kết thư)</span>
+            </li>
+            <li>
+              <span class="material-symbols-outlined ${attOk ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${attOk ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Đính kèm ít nhất 1 tệp ảnh/thiệp mẫu</span>
+            </li>
+          </ul>
+          <div class="inset" style="margin-top: var(--space-md); margin-bottom: 0;">
+            <strong>Quy tắc ứng xử:</strong> Luôn kiểm tra đúng địa chỉ người nhận và tệp đính kèm trước khi nhấn nút <strong>Gửi</strong>.
+          </div>
+        `;
+      } else if (step === 5) {
+        html = `
+          <h2 class="aside-heading">Tiêu chí Bước 5: An toàn</h2>
+          <ul class="checklist-ul">
+            <li>
+              <span class="material-symbols-outlined ${appState.completedSteps.step5 ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${appState.completedSteps.step5 ? `check_box` : `check_box_outline_blank`}</span>
+              <span>Đăng xuất an toàn khỏi máy tính dùng chung</span>
+            </li>
+          </ul>
+          <div class="inset" style="margin-top: var(--space-md); margin-bottom: 0;">
+            <strong>Vì sao phải Đăng xuất?</strong> Máy tính ở phòng tin học có nhiều lớp cùng dùng. Đăng xuất giúp bảo vệ thư cá nhân và tránh bị người khác mạo danh gửi thư.
+          </div>
+        `;
+      }
+
+      sb.innerHTML = html;
+    }
+
+    // =========================================================================
+    // STARTUP INITIALIZATION
+    // =========================================================================
+    async function initApp() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+          var saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object` && saved.account) {
+            appState = Object.assign(createDefaultState(), saved);
+          }
+        }
+      } catch (err) {
+        // Fallback to default state
+      }
+
+      renderApp();
+
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+          window.notebookAppApi.notifyAppReady();
+        }
+      } catch (err) {
+        // Ignore in standalone preview
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
