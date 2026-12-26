@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -114,6 +115,12 @@ public class MainActivity extends Activity {
     }
 
     private class FullscreenClient extends WebChromeClient {
+        // Khung trống 16:9 thay cho biểu tượng ▶ xám mặc định của WebView khi chưa có hình.
+        @Override
+        public Bitmap getDefaultVideoPoster() {
+            return Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888);
+        }
+
         @Override
         public void onShowCustomView(View view, CustomViewCallback callback) {
             if (fullscreenView != null) {
