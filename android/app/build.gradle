@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'vn.nguyennhi.tivi'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'vn.nguyennhi.tivi'
+        minSdk 26
+        targetSdk 34
+        versionCode 1          // tăng thêm 1 mỗi lần phát hành APK mới
+        versionName '3.7.1'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Lấy trang web từ thư mục gốc của repo mỗi lần build: chỉ cần sửa tv.html ở một nơi.
+abstract class CopyWebPages extends DefaultTask {
+    @InputFiles abstract ConfigurableFileCollection getPages()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+    @Inject abstract FileSystemOperations getFs()
+    @TaskAction void run() {
+        fs.sync { from(pages); into(outputDir) }
+    }
+}
+def copyWebPages = tasks.register('copyWebPages', CopyWebPages) {
+    ['tv.html', 'xemphim.html', 'music.html', 'docPdf.html'].each { pages.from(rootProject.file("../$it")) }
+}
+androidComponents {
+    onVariants(selector().all()) { v ->
+        v.sources.assets.addGeneratedSourceDirectory(copyWebPages, { it.outputDir })
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
