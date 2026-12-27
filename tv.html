@@ -85,9 +85,8 @@ body.tv-mode .status,body.tv-mode .iconBtn{backdrop-filter:none!important;backgr
 body.tv-mode #tvIframe{pointer-events:none}
 body.tv-mode .quickActions{right:28px;bottom:26px;gap:14px;opacity:.78}
 /* Khi các nút ẩn, lần chạm đầu tiên trên kênh nhúng cần đến được trang chính. */
-body:not(.tv-mode) .app.fullscreen.controls-idle #tvIframe{pointer-events:none}
-body:not(.tv-mode) .app.fullscreen.controls-idle:not(.menu-open) .quickActions,
-body.tv-mode .app.controls-idle:not(.menu-open) .quickActions{opacity:0;transform:translateY(10px);pointer-events:none}
+body:not(.tv-mode) .app.controls-idle #tvIframe{pointer-events:none}
+.app.controls-idle:not(.menu-open) .quickActions{opacity:0;transform:translateY(10px);pointer-events:none}
 body.tv-mode .app.menu-open .quickActions{opacity:1;transform:none;pointer-events:auto}
 body.tv-mode .iconBtn{width:64px;height:64px;min-width:64px;font-size:28px;border-width:3px}
 body.tv-mode .menu{padding:18px 28px 24px;background:linear-gradient(0deg,rgba(12,15,21,.97) 82%,transparent);position:absolute;left:0;right:0;bottom:0;max-height:42%;overflow:hidden;contain:layout paint}
@@ -535,7 +534,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       scheduleQuickControlsHide();
     }
     function scheduleQuickControlsHide(){
-      if(!isWebOS&&!(phoneScreen.matches&&app.classList.contains('fullscreen')))return;
+      if(!isWebOS&&!phoneScreen.matches)return;
       clearTimeout(controlsTimer);
       if(app.classList.contains('menu-open')||app.classList.contains('apps-open')||iframeAudioOpen)return;
       controlsTimer=setTimeout(()=>{
@@ -1393,7 +1392,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       else phoneScreen.addListener(showQuickControls);
       ['pointerdown','pointerup','keydown','focusin'].forEach(name=>{
         app.addEventListener(name,()=>{
-          if(app.classList.contains('fullscreen'))showQuickControls();
+          if(phoneScreen.matches)showQuickControls();
         },true);
       });
     }
