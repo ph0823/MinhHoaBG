@@ -35,7 +35,7 @@ function grade_(p){
   const correct=p.answers.filter((v,i)=>v===expected[i]),count=p.answers.filter(Boolean).length;
   d[4]=count>=3&&correct.length===count&&new Set(correct).size===2;
   d[1]=d[1]&&p.login;
-  d[2]=d[2]&&/^(namtb6a|halt6a)@thumophong\.example$/i.test(p.to)&&p.file==='ThiepChucMung.png'&&!!p.subject.trim()&&!!p.body.trim();
+  d[2]=d[2]&&/^(namtb6a|halt6a)@(?:phtin\.hht|thumophong\.example)$/i.test(p.to)&&p.file==='ThiepChucMung.png'&&!!p.subject.trim()&&!!p.body.trim();
   d[3]=d[3]&&d[2];
   const score=+d[0]+.5*p.login+.5*d[1]+2*d[2]+.5*d[3]+.5*d[5];
   return {score,steps:d.filter(Boolean).length,classification:correct.length+'/'+count,missing:d.map((v,i)=>v?'':'NV'+(i+1)).filter(Boolean).join(', '),product:d[2]};
@@ -46,8 +46,10 @@ function save_(sh,p){
   const row=found?found.getRow():n+1;
   if(found&&Number(sh.getRange(row,19).getValue())>=p.rev)return;
   if(row>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),100);
+  // Chuẩn hóa khi nhận từ bản HS cũ hoặc bản chuyển tiếp.
+  const recipient=g.product?p.to.replace(/@thumophong\.example$/i,'@phtin.hht'):'';
   const first=[p.id,new Date(),p.lop,+p.may,+p.stt[0],+p.stt[1]||'',p.mode,g.steps+' / 6',g.score];
-  const last=[g.classification+' đúng',...(g.product?[p.to,plain_(p.subject),plain_(p.body),p.file]:['','','','']),g.missing];
+  const last=[g.classification+' đúng',...(g.product?[recipient,plain_(p.subject),plain_(p.body),p.file]:['','','','']),g.missing];
   sh.getRange(row,1,1,9).setValues([first]);
   sh.getRange(row,11).setFormula('=IF(ISNUMBER(J'+row+');I'+row+'+J'+row+';"")');
   sh.getRange(row,12,1,6).setValues([last]);
