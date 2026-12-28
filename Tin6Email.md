@@ -24,13 +24,13 @@ Mở đầu 3 phút, khám phá 8 phút, thực hành 22 phút, luyện tập 7 
 | 3 | Gửi cho Bảo Nam hoặc Thu Hà. Viết chủ đề, lời chào, lời chúc và lời kết. Chỉ kèm ThiepChucMung.png | Thư đến đúng bạn |
 | 4 | Tự mở Đã gửi, mở thư mới nhất gửi bạn, kiểm tra người nhận và tệp rồi nhấn xác nhận. Xem phản hồi | Ứng dụng ghi nhận xác nhận của HS |
 | 5 | Phân loại ít nhất 3 thư mẫu, có đủ hai loại. Sửa các lựa chọn sai để hoàn thành | Đối chiếu cả Hộp thư đến và Thư rác |
-| 6 | Đăng xuất, mở tổng kết, điền lớp, số máy và STT. Lưu JSON | Kết quả đã tải về hoặc có xác nhận từ GV |
+| 6 | Đăng xuất, mở tổng kết, điền lớp, số máy và STT. Chọn Lưu bài về máy hoặc Gửi kết quả cho thầy cô | Kết quả đã tải về hoặc có xác nhận từ GV |
 
 Một máy hai em thì em A thao tác NV1–2, em B thao tác NV3–4, luân phiên ở NV5–6. Mỗi em làm phiếu riêng. Địa chỉ hai bạn là namtb6a@thumophong.example và halt6a@thumophong.example. Thư gửi cô Lan hay CLB là hoạt động mở rộng. Gửi lại cho một bạn sẽ thay sản phẩm chính và yêu cầu xác nhận lại NV4.
 
 ## Thu bài ngoại tuyến
 
-1. HS mở bảng tổng kết, nhập lớp (chẳng hạn 6A8), máy và một hoặc hai STT khác nhau từ 1 đến 50. Chọn Lưu kết quả JSON. Kiểm tra tệp đã tải trước khi chọn Học sinh tiếp theo.
+1. HS mở bảng tổng kết, nhập lớp (chẳng hạn 6A8), máy và một hoặc hai STT khác nhau từ 1 đến 50. Chọn **Lưu bài về máy** để tải tệp JSON. Kiểm tra tệp đã tải trước khi chọn Học sinh tiếp theo.
 2. GV thu các tệp bằng thư mục nội bộ của trường. Mở Tin6EmailGV.html, chọn nhiều tệp cùng lúc. Trang giữ phiên bản mới nhất theo mã lượt. Bài làm lại có mã riêng.
 3. Chọn lớp và nhập danh sách STT thực học, chẳng hạn 1-10,12,14-42. Dùng thống nhất một cách ghi lớp. Xem các STT chưa có bài và các NV cần hỗ trợ.
 4. Chọn Xem / chấm, đọc sản phẩm, đánh giá giao tiếp và chọn Ghi nhận. Xuất CSV trước khi đóng thẻ hoặc nạp phiên bản mới. CSV xuất theo bộ lọc hiện tại. Một dòng ứng với một lượt của một máy. Khi nhập phiên bản mới hơn, chấm lại sản phẩm đã thay đổi.
@@ -50,7 +50,7 @@ Nếu sử dụng bảng Bài 8 đã được cấu hình, bắt đầu từ bư
 2. Triển khai phiên bản mới dạng Ứng dụng web, chạy với tư cách chủ sở hữu. Chỉ dùng phạm vi truy cập được trường cho phép. Máy học sinh cần gửi được POST tới URL /exec mà không đăng nhập. Nếu không thể cấp phạm vi này, dùng cách thu JSON.
    Sau khi triển khai, sao chép URL ứng dụng web kết thúc bằng `/exec` trong Quản lý các tùy chọn triển khai. Dán vào biến `WEB_APP_URL` ở đầu mã trong dự án gắn với bảng tính và lưu. Nếu đổi mã xử lí bài nộp, cập nhật phiên bản tại chính bản triển khai hiện hữu để giữ URL.
 3. Trong bảng tính, mở menu Thư điện tử 6 → Mở ca học và tạo liên kết. Cấp quyền khi được yêu cầu. Trang K6_Bai8_Email được tạo nếu chưa có. Sao chép trọn liên kết cho lớp. Phần sau dấu # chứa mã nộp bài, không đăng công khai. Mỗi ca có hiệu lực 3 giờ. Mở ca mới thay mã ca trước.
-4. HS nhập lớp, máy và STT, chọn Gửi và đồng bộ với GV. Ứng dụng kiểm tra thay đổi mỗi 40 giây và gửi khi đăng xuất. Nếu đổi thông tin nhóm, bấm lại nút đồng bộ. Khi chưa xác nhận, lưu JSON dự phòng. Không đóng thẻ nếu chưa có bản lưu.
+4. HS nhập lớp, máy và STT, chọn **Gửi tiến độ cho thầy cô**. Ứng dụng kiểm tra thay đổi mỗi 40 giây và gửi khi đăng xuất. Nếu đổi thông tin nhóm ở bảng tổng kết, chọn **Gửi kết quả cho thầy cô**. Khi chưa xác nhận hoặc đã đóng ca, chọn **Lưu bài về máy** để giữ tệp JSON dự phòng. Không đóng thẻ nếu chưa có bản lưu.
 5. GV kiểm tra dòng trên bảng. Cột J nhập điểm giao tiếp từ 0 đến 1, cột R ghi nhận xét. Cột K cộng điểm thực hành và giao tiếp. Đóng ca bằng menu khi xong. Bảng HTML đọc JSON độc lập. Theo dõi trực tuyến ngay trên Google Sheets.
 6. Thử một lượt giả lập từ máy học sinh trước khi dùng cả lớp. Kiểm tra việc gửi lại cùng mã chỉ cập nhật một dòng, cột J và R được giữ nguyên. Mã ca chỉ dùng để nộp, không cấp quyền đọc bảng. Không dùng thông tin thật trong thư.
 
