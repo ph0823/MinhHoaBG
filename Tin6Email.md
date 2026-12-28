@@ -6,8 +6,8 @@ Tải riêng Tin6MoPhongEmail.html xuống máy học sinh và Tin6EmailGV.html 
 
 | Chế độ | Cách mở | Cách sử dụng |
 |---|---|---|
-| Luyện tập | [Mở bài](https://ph0823.github.io/MinhHoaBG/Tin6MoPhongEmail.html) | Có dữ liệu tài khoản mẫu. Ở NV3, nhìn Chủ đề mẫu và Nội dung mẫu trong Hướng dẫn để tự gõ. |
-| Trình diễn | [Mở bản GV](https://ph0823.github.io/MinhHoaBG/Tin6MoPhongEmail.html?demo=1) | Chọn NV trên thanh tiến độ để dựng tình huống mẫu. Ở NV3, chọn người nhận rồi bấm Chèn mẫu thư để điền nhanh chủ đề và nội dung. Chuyển NV sẽ tạo lại dữ liệu trình diễn |
+| Luyện tập | [Mở bài](https://ph0823.github.io/MinhHoaBG/Tin6MoPhongEmail.html) | Ở NV1, chọn **Hiện thông tin mẫu** để tham khảo. HS tự nhập thông tin giả lập khác với mẫu và tự đánh dấu ô xác nhận. Ở NV3, nhìn Chủ đề mẫu và Nội dung mẫu trong Hướng dẫn để tự gõ. |
+| Trình diễn | [Mở bản GV](https://ph0823.github.io/MinhHoaBG/Tin6MoPhongEmail.html?demo=1) | Ở NV1, GV có thể chọn **Điền thông tin mẫu**. Chọn NV trên thanh tiến độ để dựng tình huống mẫu. Ở NV3, chọn người nhận rồi bấm Chèn mẫu thư để điền nhanh chủ đề và nội dung. Chuyển NV sẽ tạo lại dữ liệu trình diễn |
 | Kiểm tra | [Mở bản kiểm tra](https://ph0823.github.io/MinhHoaBG/Tin6MoPhongEmail.html?kiemtra=1) | Tự gõ địa chỉ và viết thư. Xem giải thích sau khi đăng xuất |
 | Giáo viên | [Mở bảng GV](https://ph0823.github.io/MinhHoaBG/Tin6EmailGV.html) | Đọc tệp JSON, nhận xét và xuất CSV |
 
