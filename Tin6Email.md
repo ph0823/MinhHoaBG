@@ -44,8 +44,11 @@ GV chấm thêm chủ đề 0,25 điểm, lời chào và lời kết 0,25 đi�
 
 ## Tuỳ chọn đồng bộ Google Sheets
 
+Nếu sử dụng bảng Bài 8 đã được cấu hình, bắt đầu từ bước 3. Chỉ thực hiện bước 1–2 khi cài đặt cho bảng mới.
+
 1. Dùng bảng tính riêng tư, chỉ chia sẻ cho giáo viên. Mở Tiện ích mở rộng → Apps Script trong bảng tính. Tạo dự án gắn với bảng mới, chép nội dung Email6.gs vào tệp mã, lưu và tải lại bảng. Tránh thay thế mã của dự án khác.
 2. Triển khai phiên bản mới dạng Ứng dụng web, chạy với tư cách chủ sở hữu. Chỉ dùng phạm vi truy cập được trường cho phép. Máy học sinh cần gửi được POST tới URL /exec mà không đăng nhập. Nếu không thể cấp phạm vi này, dùng cách thu JSON.
+   Sau khi triển khai, sao chép URL ứng dụng web kết thúc bằng `/exec` trong Quản lý các tùy chọn triển khai. Dán vào biến `WEB_APP_URL` ở đầu mã trong dự án gắn với bảng tính và lưu. Nếu đổi mã xử lí bài nộp, cập nhật phiên bản tại chính bản triển khai hiện hữu để giữ URL.
 3. Trong bảng tính, mở menu Thư điện tử 6 → Mở ca học và tạo liên kết. Cấp quyền khi được yêu cầu. Trang K6_Bai8_Email được tạo nếu chưa có. Sao chép trọn liên kết cho lớp. Phần sau dấu # chứa mã nộp bài, không đăng công khai. Mỗi ca có hiệu lực 3 giờ. Mở ca mới thay mã ca trước.
 4. HS nhập lớp, máy và STT, chọn Gửi và đồng bộ với GV. Ứng dụng kiểm tra thay đổi mỗi 40 giây và gửi khi đăng xuất. Nếu đổi thông tin nhóm, bấm lại nút đồng bộ. Khi chưa xác nhận, lưu JSON dự phòng. Không đóng thẻ nếu chưa có bản lưu.
 5. GV kiểm tra dòng trên bảng. Cột J nhập điểm giao tiếp từ 0 đến 1, cột R ghi nhận xét. Cột K cộng điểm thực hành và giao tiếp. Đóng ca bằng menu khi xong. Bảng HTML đọc JSON độc lập. Theo dõi trực tuyến ngay trên Google Sheets.
@@ -53,4 +56,4 @@ GV chấm thêm chủ đề 0,25 điểm, lời chào và lời kết 0,25 đi�
 
 ## Phạm vi kiểm thử
 
-Đã thử luồng học sinh trên Chromium 83 nhúng, kiểm tra kích thước bố cục ở chiều rộng 390, 1366 và 1920 px, thử khôi phục F5, tách chế độ, đọc JSON, gộp lượt trùng, nhập nhận xét và điểm. Đã kiểm tra gửi lại sau mất mạng và xử lí bảng điểm bằng dữ liệu mô phỏng. Cần xác minh riêng trên Chrome 75, TV, Google Sites và bản triển khai Apps Script thực tế.
+Đã thử luồng học sinh trên Chromium 83 nhúng, kiểm tra kích thước bố cục ở chiều rộng 390, 1366 và 1920 px, thử khôi phục F5, tách chế độ, đọc JSON, gộp lượt trùng, nhập nhận xét và điểm. Đã kiểm tra gửi lại sau mất mạng bằng mô phỏng. Đã thử trên Apps Script phiên bản 2 bằng dữ liệu giả lập, từ liên kết mở ca trên Sheets đến bài hoàn thành 6/6, phân loại 3/3 và tổng điểm 5,75/6. Cần xác minh riêng trên Chrome 75, TV và Google Sites.
