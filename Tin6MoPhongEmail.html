@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <!-- Tin6MoPhongEmail V3.1.1 · Bài 8 – Thư điện tử · Rút gọn hướng dẫn và thông báo học sinh -->
+  <!-- Tin6MoPhongEmail V3.1.2 · Bài 8 – Thư điện tử · NV1 chỉ xem mẫu, điền nhanh dành cho GV -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="artifact-type" content="tool">
@@ -916,6 +916,11 @@
       color: var(--on-surface-variant);
     }
     /* Sidebar Rubric & Checklist */
+    .sample-account{margin:10px 0 0;padding:12px;background:#eff6ff;color:#143354;border-left:4px solid #245488;overflow-wrap:anywhere}
+    .sample-account dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;margin:8px 0 0}
+    .sample-account dt{font-weight:700;font-size:14px}
+    .sample-account dd{margin:0}
+    @media(max-width:640px){.sample-account dl{grid-template-columns:1fr}}
     .typing-model {
       background:#f1f7ff;
       border-left:4px solid #215892;
@@ -1344,8 +1349,44 @@
       if (rules.hasSpecial) score++;
       return score;
     }
+    var accountExample={
+      lastName:'Nguyễn',firstName:'Minh Anh',username:'minhanh.6a',
+      birthDate:'15/08/2015',parentEmail:'phuhuynh.minhanh'+DOMAIN_SUFFIX,password:'TinHoc6@2026'
+    };
+    function exampleName(acc){
+      var name=(acc.lastName+' '+acc.firstName).trim().replace(/\s+/g,' ').normalize('NFC').toLowerCase();
+      return !DEMO && name===(accountExample.lastName+' '+accountExample.firstName).toLowerCase();
+    }
+    function examplePassword(value){
+      return !DEMO && value.trim().toLowerCase()===accountExample.password.toLowerCase();
+    }
+    function accountReference(){
+      if(DEMO||EXAM_MODE)return '';
+      var x=accountExample,open=!!appState.viewExample;
+      return `<button type="button" class="btn btn-secondary btn-sm" id="example-button" aria-expanded="${open}" aria-controls="example-panel" onclick="toggleAccountReference(this)">${open?'Ẩn':'Hiện'} thông tin mẫu</button>
+        <section class="sample-account" id="example-panel" ${open?'':'hidden'} aria-label="Thông tin mẫu">
+          <strong>Chỉ để tham khảo. Em hãy tự nghĩ thông tin khác.</strong>
+          <dl>
+            <div><dt>Họ và tên đệm</dt><dd>${x.lastName}</dd></div>
+            <div><dt>Tên</dt><dd>${x.firstName}</dd></div>
+            <div><dt>Tên đăng nhập</dt><dd>${x.username}</dd></div>
+            <div><dt>Ngày sinh giả lập</dt><dd>${x.birthDate}</dd></div>
+            <div><dt>Hộp thư phụ huynh giả lập</dt><dd>${x.parentEmail}</dd></div>
+            <div><dt>Mật khẩu mẫu</dt><dd>${x.password}</dd></div>
+          </dl>
+        </section>`;
+    }
+    function toggleAccountReference(button){
+      if(DEMO||EXAM_MODE)return;
+      var panel=document.getElementById('example-panel');
+      appState.viewExample=panel.hidden;
+      panel.hidden=!appState.viewExample;
+      button.setAttribute('aria-expanded',String(appState.viewExample));
+      button.textContent=appState.viewExample?'Ẩn thông tin mẫu':'Hiện thông tin mẫu';
+    }
     function validateUsername(uname) {
       var clean = (uname || ``).trim();
+      if (!DEMO && clean.toLowerCase()===accountExample.username)return 'Em hãy tự đặt tên đăng nhập khác với mẫu.';
       if (!clean) return `Em hãy nhập tên đăng nhập mong muốn.`;
       if (clean.length < 4 || clean.length > 24) return `Tên đăng nhập nên dài từ 4 đến 24 kí tự.`;
       if (/\s/.test(clean)) return `Tên đăng nhập không được chứa khoảng trắng.`;
@@ -1369,13 +1410,15 @@
     }
     function validateBirthDate(text) {
       var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((text || ``).trim());
-      if (!m) return `Nhập ngày sinh giả lập theo dạng ngày/tháng/năm, ví dụ 15/08/2015.`;
+      if (!m) return `Nhập ngày sinh giả lập theo dạng ngày/tháng/năm.`;
       var d = new Date(+m[3], +m[2] - 1, +m[1]);
+      if(!DEMO && [+m[1],+m[2],+m[3]].join('/')===accountExample.birthDate.split('/').map(Number).join('/'))return 'Em hãy chọn một ngày sinh giả lập khác với mẫu.';
       var real = d.getFullYear() === +m[3] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[1];
       if (!real || +m[3] < 1900 || d > new Date()) return `Ngày sinh này không có thật, em hãy kiểm tra lại.`;
       return ``;
     }
     function validateParentEmail(text) {
+      if(!DEMO && (text||'').trim().toLowerCase()===accountExample.parentEmail)return 'Em hãy đặt địa chỉ thư phụ huynh giả lập khác với mẫu.';
       var err = validateRecipientEmail(text);
       if (err) return (text || ``).trim() ? err : `Em hãy nhập hộp thư giả lập của phụ huynh.`;
       if (text.trim().toLowerCase() === `${(appState.account.username || ``).trim().toLowerCase()}${DOMAIN_SUFFIX}`) {
@@ -1486,7 +1529,7 @@
       appState=createDefaultState();
       if(n===1){renderApp();return}
       fillDemoAccount();submitCreateAccount();
-      quickFillLogin();appState.loginDraft.passwordInput='TinHoc6@2026';submitLogin();
+      quickFillLogin();appState.loginDraft.passwordInput=accountExample.password;submitLogin();
       openMail('mail_1');if(n===2)return;
       answerTask('att_card');if(n===3)return;
       pickRecipient(SAMPLE_RECIPIENTS[0].email);insertPoliteTemplate();
@@ -1575,11 +1618,23 @@
     // =========================================================================
     // STEP 1 HANDLERS (Tạo tài khoản - Hình 3.10)
     // =========================================================================
-    function updateRegField(field, val) {
-      appState.account[field] = val;
+    function clearRegError(field) {
       if (appState.regErrors[field]) {
         delete appState.regErrors[field];
+        var control=document.getElementById('reg-'+({firstName:'firstname',lastName:'lastname',birthDate:'birth',parentEmail:'parent-email',confirmPassword:'confirm-pw',parentConsent:'parent-consent'}[field]||field));
+        var group=control && control.closest('.field-group');
+        if(group){
+          group.classList.remove('has-error');
+          var msg=group.querySelector('.field-error');
+          if(msg)msg.remove();
+        }
       }
+    }
+    function updateRegField(field, val) {
+      appState.account[field] = val;
+      clearRegError(field);
+      if(field==='lastName' && appState.account.firstName.trim())clearRegError('firstName');
+      if(field==='password' && val===appState.regConfirmPassword)clearRegError('confirmPassword');
       if (field === `username`) {
         var previewEl = document.getElementById(`reg-email-preview`);
         if (previewEl) {
@@ -1595,17 +1650,13 @@
     }
     function updateRegConfirmPw(val) {
       appState.regConfirmPassword = val;
-      if (appState.regErrors.confirmPassword) {
-        delete appState.regErrors.confirmPassword;
-      }
+      clearRegError('confirmPassword');
       renderGuidanceSidebar();
       persistState();
     }
     function updateParentConsent(checked) {
       appState.account.parentConsent = !!checked;
-      if (appState.regErrors.parentConsent) {
-        delete appState.regErrors.parentConsent;
-      }
+      clearRegError('parentConsent');
       renderGuidanceSidebar();
       persistState();
     }
@@ -1614,14 +1665,10 @@
       renderStep1Workspace();
     }
     function fillDemoAccount() {
-      appState.account.lastName = `Nguyễn`;
-      appState.account.firstName = `Minh Anh`;
-      appState.account.username = `minhanh.6a`;
-      appState.account.birthDate = `15/08/2015`;
-      appState.account.parentEmail = `phuhuynh.minhanh${DOMAIN_SUFFIX}`;
-      appState.showPasswordReg = true; // để em nhìn và ghi nhớ mật khẩu mẫu
-      appState.account.password = `TinHoc6@2026`;
-      appState.regConfirmPassword = `TinHoc6@2026`;
+      if(!DEMO || appState.accountCreated)return;
+      Object.assign(appState.account,accountExample);
+      appState.showPasswordReg=true;
+      appState.regConfirmPassword=accountExample.password;
       appState.account.parentConsent = true;
       appState.regErrors = {};
       renderApp();
@@ -1638,6 +1685,7 @@
       if (!(acc.firstName || ``).trim()) {
         errors.firstName = `Em hãy nhập Tên của em.`;
       }
+      if(exampleName(acc))errors.firstName='Em hãy chọn họ tên giả lập khác với mẫu.';
       var unameErr = validateUsername(acc.username);
       if (unameErr) {
         errors.username = unameErr;
@@ -1650,6 +1698,7 @@
       if (countPasswordScore(rules) < 4) {
         errors.password = `Mật khẩu chưa đủ mạnh (cần đạt đủ cả 4 tiêu chí bên dưới).`;
       }
+      if(examplePassword(acc.password))errors.password='Em hãy tự đặt mật khẩu khác với mẫu, chỉ dùng cho bài tập.';
       if ((appState.regConfirmPassword || ``) !== (acc.password || ``)) {
         errors.confirmPassword = `Mật khẩu xác nhận chưa trùng khớp.`;
       }
@@ -1660,6 +1709,8 @@
       if (Object.keys(errors).length > 0) {
         appState.mistakes.step1++;
         renderApp();
+        var invalid=document.querySelector('.field-group.has-error input');
+        if(invalid)invalid.focus();
         return;
       }
       appState.account.username = acc.username.trim().toLowerCase();
@@ -1667,6 +1718,7 @@
       appState.account.password = ``;
       appState.regConfirmPassword = ``;
       appState.showPasswordReg = false;
+      appState.viewExample=false;
       appState.accountCreated = true;
       appState.completedSteps.step1 = true;
       appState.currentStep = 2;
@@ -1702,9 +1754,10 @@
       var labelEl = document.getElementById(`pw-strength-label`);
       if (labelEl) {
         if (!appState.account.password) labelEl.textContent = `Chưa nhập`;
+        else if (examplePassword(appState.account.password)) labelEl.textContent='Hãy đặt mật khẩu khác với mẫu.';
         else if (score <= 1) labelEl.textContent = `Yếu — rất dễ bị đoán`;
         else if (score <= 3) labelEl.textContent = `Trung bình — cần thêm tiêu chí còn thiếu`;
-        else labelEl.textContent = `Mạnh — an toàn`;
+        else labelEl.textContent = `Đủ 4 tiêu chí`;
       }
       var mapRules = [
         { id: `pw-rule-len`, ok: rules.minLen },
@@ -2116,8 +2169,9 @@
               Chỉ dùng thông tin giả lập
             </div>
             <p>
-              Đặt tên và mật khẩu riêng cho bài tập. Dùng ngày sinh mẫu 15/08/2015 và thư phụ huynh mẫu phuhuynh@thumophong.example. Không nhập thông tin thật.
+              Em hãy tự đặt thông tin và mật khẩu cho bài tập. Không dùng thông tin thật.
             </p>
+            ${accountReference()}
           </div>
           <form onsubmit="submitCreateAccount(event)" novalidate>
             <div class="input-row-2">
@@ -2144,13 +2198,13 @@
             <div class="input-row-2">
               <div class="field-group ${errs.birthDate ? `has-error` : ``}">
                 <label class="field-label" for="reg-birth">Ngày sinh (giả lập)</label>
-                <span class="field-hint">Ngày/tháng/năm, ví dụ 15/08/2015</span>
+                <span class="field-hint">Ngày/tháng/năm</span>
                 <input class="text-input" id="reg-birth" type="text" value="${escapeHtml(acc.birthDate)}" oninput="updateRegField('birthDate', this.value)" autocomplete="off">
                 ${errs.birthDate ? `<span class="field-error">${escapeHtml(errs.birthDate)}</span>` : ``}
               </div>
               <div class="field-group ${errs.parentEmail ? `has-error` : ``}">
                 <label class="field-label" for="reg-parent-email">Hộp thư của phụ huynh (giả lập)</label>
-                <span class="field-hint">Ví dụ: phuhuynh${DOMAIN_SUFFIX}</span>
+                <span class="field-hint">Tự đặt tên rồi thêm ${DOMAIN_SUFFIX}</span>
                 <input class="text-input" id="reg-parent-email" type="text" value="${escapeHtml(acc.parentEmail)}" oninput="updateRegField('parentEmail', this.value)" autocomplete="off">
                 ${errs.parentEmail ? `<span class="field-error">${escapeHtml(errs.parentEmail)}</span>` : ``}
               </div>
@@ -2217,7 +2271,7 @@
                 <span class="material-symbols-outlined" aria-hidden="true">how_to_reg</span>
                 Tạo tài khoản giả lập
               </button>
-              ${EXAM_MODE ? `` : `<button type="button" class="btn btn-secondary" onclick="fillDemoAccount()">
+              ${!DEMO ? `` : `<button type="button" class="btn btn-secondary" onclick="fillDemoAccount()">
                 <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
                 Điền thông tin mẫu
               </button>`}
@@ -2780,11 +2834,11 @@
         var acc = appState.account;
         var rules = checkPasswordRules(acc.password);
         var made = appState.accountCreated;
-        var strongOk = made || countPasswordScore(rules) === 4;
+        var strongOk = made || (countPasswordScore(rules) === 4 && !examplePassword(acc.password));
         var birthOk = !validateBirthDate(acc.birthDate) && !validateParentEmail(acc.parentEmail);
         var matchOk = made || !!(acc.password && (appState.regConfirmPassword || ``) === acc.password);
         var unameOk = !validateUsername(acc.username);
-        var nameOk = !!((acc.lastName || ``).trim() && (acc.firstName || ``).trim());
+        var nameOk = !exampleName(acc) && !!((acc.lastName || ``).trim() && (acc.firstName || ``).trim());
         html = `
           <h2 class="aside-heading">Tiêu chí Bước 1${DEMO?' (Hình 3.10)':''}</h2>
           <ul class="checklist-ul">
