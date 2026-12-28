@@ -915,6 +915,23 @@
       color: var(--on-surface-variant);
     }
     /* Sidebar Rubric & Checklist */
+    .typing-model {
+      background:#f1f7ff;
+      border-left:4px solid #215892;
+      margin:12px 0;
+      padding:10px 12px;
+      color:#122f50;
+      font-size:16px;
+      line-height:1.5;
+      overflow-wrap:anywhere;
+    }
+    .typing-model strong {display:block;font-size:14px;color:#18568a;margin-bottom:3px}
+    .typing-model .letter {white-space:pre-wrap}
+    .typing-model .topic {margin-bottom:10px;padding-bottom:9px;border-bottom:1px solid #c2d6ec}
+    .typing-model small {display:block;margin-top:10px;font-size:14px;color:#385269}
+    @media(min-width:1051px) and (min-height:680px){
+      .page-grid>aside{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}
+    }
     .aside-panel {
       border: 2px solid var(--on-surface);
       padding: var(--space-md);
@@ -1037,7 +1054,7 @@
     <!-- Top Index Header (Handbook) -->
     <header class="index-header">
       <div class="index-meta">
-        Bài 8 · Thư điện tử <small> / Tin học 6 · V3.0</small>
+        Bài 8 · Thư điện tử <small> / Tin học 6 · V3.1</small>
       </div>
       <div class="index-actions">
         <span class="status-tag" id="global-progress-tag" aria-live="polite"></span>
@@ -1450,12 +1467,12 @@
       if(!/thiệp|chúc|mừng|sinh nhật|năm mới|ngày|tặng/i.test(subject))t.push('chủ đề');
       if(!b.greeting)t.push('lời chào');
       if(!/chúc|mong|ước|vui vẻ|hạnh phúc/i.test(body))t.push('lời chúc');
-      if(!b.closing&&!/thân|mến|hẹn gặp|trân trọng|tạm biệt|cảm ơn/i.test(body.slice(-50)))t.push('lời kết');
+      if(!b.closing&&!/kính thư|thân|mến|hẹn gặp|trân trọng|tạm biệt|cảm ơn/i.test(body.slice(-50)))t.push('lời kết');
       return t;
     }
     function undoFrame(){
-      if(!appState.undo)return;
-      if(appState.compose.body!==appState.undo.inserted && !confirm('Hoàn tác sẽ bỏ các sửa đổi từ khi chèn khung. Tiếp tục?'))return;
+      if(!DEMO || !appState.undo)return;
+      if(appState.compose.body!==appState.undo.inserted && !confirm('Hoàn tác sẽ bỏ các sửa đổi từ khi chèn mẫu. Tiếp tục?'))return;
       appState.compose.subject=appState.undo.subject;appState.compose.body=appState.undo.body;
       appState.undo=null;renderApp();persistState();
     }
@@ -1472,7 +1489,6 @@
       openMail('mail_1');if(n===2)return;
       answerTask('att_card');if(n===3)return;
       pickRecipient(SAMPLE_RECIPIENTS[0].email);insertPoliteTemplate();
-      appState.compose.body=appState.compose.body.replace(/\[Em hãy viết[^\]]+\]/,'Chúc bạn một năm mới vui vẻ!');
       toggleAttachment('att_card');submitSendMail();if(n===4)return;
       switchFolder('sent');openMail(primary().id);checkSent();if(n===5)return;
       INITIAL_MAILS.slice(0,3).forEach(function(m){openMail(m.id);classifyMail(m.id,m.truth)});
@@ -1490,14 +1506,41 @@
       var prompts=['Dùng thông tin giả lập. Ghi nhớ địa chỉ và mật khẩu bài tập.',a.loggedIn?'Mở thư giao nhiệm vụ của cô Lan và chọn tệp cần gửi.':'Đăng nhập bằng tài khoản vừa tạo.','Gửi thiệp cho Bảo Nam hoặc Thu Hà. Chỉ đính kèm ThiepChucMung.png.','Mở mục Đã gửi, chọn thư mới nhất gửi bạn rồi xác nhận đã kiểm tra.','Xem phản hồi. Phân loại ít nhất 3 thư mẫu, có cả thư hợp lệ và thư rác. Đã chọn '+s.count+'/5.'+(EXAM_MODE?'':' Đúng '+(s.safeCorrect+s.spamCorrect)+'/'+s.count+'.'),a.loggedIn?'Đăng xuất an toàn sau khi hoàn tất.':'Đã đăng xuất. Mở bảng tổng kết hoặc đăng nhập lại để bổ sung.'];
       document.getElementById('brief').textContent=(DEMO?'GV chọn nhiệm vụ trên thanh tiến độ để trình diễn. ':'')+(a.showReport?'Đối chiếu kết quả với phiếu B3 trước khi đổi học sinh.':a.notice||prompts[next-1]);
     }
+    // Dùng chung một mẫu cho phần đọc của HS và nút chèn khi GV trình diễn.
+    function letterModel(target){
+      var role=target ? target.role : 'friend';
+      var name=appState.account.firstName.trim() || 'Minh Anh';
+      var friend=target ? target.sign : 'bạn';
+      var subject='Thiệp chúc mừng năm mới';
+      var greeting='Chào '+friend+',';
+      var wish='Mình chúc bạn năm mới vui vẻ và học thật tốt!';
+      var closing='Thân mến,';
+      if(role==='teacher'){
+        greeting='Em chào cô Lan ạ!';
+        wish='Em kính chúc cô năm mới mạnh khỏe và hạnh phúc!';
+        closing='Kính thư,';
+      }else if(role==='club'){
+        greeting='Thân gửi các bạn trong Câu lạc bộ Tin học,';
+        wish='Chúc các bạn năm mới vui vẻ và có nhiều ý tưởng hay!';
+      }
+      return {subject:subject,body:greeting+'\n\n'+wish+'\n\n'+closing+'\n'+name};
+    }
+    function modelPanel(target){
+      var model=letterModel(target);
+      return '<section class="typing-model" aria-label="Mẫu thư luyện gõ">'+
+        '<strong>Chủ đề mẫu</strong><div class="topic">'+escapeHtml(model.subject)+'</div>'+
+        '<strong>Nội dung mẫu</strong><div class="letter">'+escapeHtml(model.body)+'</div>'+
+        '<small>'+(DEMO?'Chọn người nhận rồi chèn mẫu để trình diễn.':'Em nhìn mẫu và tự gõ. Em cũng có thể viết lời chúc của riêng mình.')+'</small></section>';
+    }
     function helpText(){
       var c=appState.compose,s=getStep3Stats(),h='';
       if(appState.currentStep===5)h='Khi dùng chung máy, hãy đăng xuất, lưu kết quả rồi chọn Học sinh tiếp theo.';
       else if(appState.composeOpen){
-        h='<b>Nhiệm vụ chính</b><p>Bảo Nam hoặc Thu Hà</p><b>Mở rộng</b><p>Cô Lan hoặc CLB</p>';
+        h='<b>Gửi cho</b> Bảo Nam hoặc Thu Hà.<br><b>Mở rộng</b> Cô Lan hoặc CLB.';
         if(!EXAM_MODE){
           var r=findRecipient(c.to);
-          h+='<p>'+(r&&r.role==='friend'?'✓ Đúng bạn':'Kiểm tra người nhận')+'</p><p>'+(hasRequiredFile()&&c.attachmentIds.length===1?'✓ Đúng tệp':'Chọn riêng tệp thiệp')+'</p>';
+          h+=modelPanel(r);
+          h+='<p>'+(r?(r.role==='friend'?'✓ Đúng bạn':'Thư mở rộng'):'Kiểm tra người nhận')+'</p><p>'+(hasRequiredFile()&&c.attachmentIds.length===1?'✓ Đúng tệp':'Chọn riêng tệp thiệp')+'</p>';
           var list=tips(c.subject,c.body);
           h+=list.length?'Gợi ý xem lại '+list.join(', ')+'.':'Đọc lại lời chúc trước khi gửi.';
         }
@@ -1835,23 +1878,13 @@
       persistState();
     }
     function insertPoliteTemplate() {
-      var c=appState.compose;
-      if(c.body.trim() && !confirm('Giữ nội dung hiện tại trong khung thư gợi ý? Chọn Hủy để giữ nguyên bản nháp.'))return;
-      appState.undo={body:c.body,subject:c.subject};
-      var fullName = `${appState.account.lastName} ${appState.account.firstName}`.trim() || `Học sinh lớp 6`;
-      var target = findRecipient(appState.compose.to);
-      var role = target ? target.role : `friend`;
-      var subject, body;
-      if (role === `friend`) {
-        subject = `Thiệp chúc mừng gửi bạn`;
-        body = `Chào ${target ? target.sign : `bạn`},\n\nMình gửi tặng bạn tấm thiệp chúc mừng kèm theo thư này.\n[Em hãy viết lời chúc của mình ở đây]\n\nThân mến,\n${fullName}`;
-      } else {
-        subject = `Thiệp chúc mừng của ${fullName}`;
-        body = `${role === `teacher` ? `Em chào cô ạ` : `Chào Câu lạc bộ`},\n\nEm là ${fullName}. Em xin gửi tấm thiệp chúc mừng kèm theo thư này.\n[Em hãy viết lời chúc của mình ở đây]\n\nTrân trọng,\n${fullName}`;
-      }
-      if (!appState.compose.subject.trim()) appState.compose.subject = subject;
-      c.body=c.body.trim()?body.replace('[Em hãy viết lời chúc của mình ở đây]',function(){return c.body}):body;appState.undo.inserted=c.body;
-      appState.compose.errorMsg = ``;
+      if(!DEMO || !appState.composeOpen)return;
+      var c=appState.compose,model=letterModel(findRecipient(c.to));
+      if((c.body.trim() || c.subject.trim()) && !confirm('Thay chủ đề và nội dung hiện tại bằng mẫu trình diễn? Em có thể hoàn tác sau khi chèn.'))return;
+      appState.undo={body:c.body,subject:c.subject,inserted:model.body};
+      c.subject=model.subject;
+      c.body=model.body;
+      c.errorMsg='';
       renderApp();
       persistState();
     }
@@ -2666,12 +2699,12 @@
             <div class="field-group">
               <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--space-xs); margin-bottom:var(--space-xs);">
                 <label class="field-label" for="compose-body-input" style="margin-bottom:0;">Nội dung thư</label>
-                ${EXAM_MODE ? `` : `<button type="button" class="btn btn-secondary btn-sm" onclick="insertPoliteTemplate()">
+                ${!DEMO ? `` : `<button type="button" class="btn btn-secondary btn-sm" onclick="insertPoliteTemplate()">
                   <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
-                  Chèn khung thư lịch sự gợi ý
+                  Chèn mẫu thư
                 </button>`}
               </div>
-              ${appState.undo?'<button type="button" class="btn btn-secondary btn-sm" onclick="undoFrame()">Hoàn tác chèn khung</button>':''}
+              ${DEMO && appState.undo?'<button type="button" class="btn btn-secondary btn-sm" onclick="undoFrame()">Hoàn tác chèn mẫu</button>':''}
               <textarea class="text-area" id="compose-body-input" oninput="updateComposeField('body', this.value)">${escapeHtml(c.body)}</textarea>
             </div>
             <div class="attachment-picker">
