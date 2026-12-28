@@ -28,7 +28,7 @@ function grade_(p){
   const correct=p.answers.filter((v,i)=>v===expected[i]),count=p.answers.filter(Boolean).length;
   d[4]=count>=3&&correct.length===count&&new Set(correct).size===2;
   d[1]=d[1]&&p.login;
-  d[2]=d[2]&&/^(namtb6a|halt6a)@thumophong\.example$/i.test(p.to)&&p.file==='ThiepChucMung.png'&&!!p.subject.trim()&&!!p.body.trim();
+  d[2]=d[2]&&/^(namtb6a|halt6a)@(?:phtin\.hht|thumophong\.example)$/i.test(p.to)&&p.file==='ThiepChucMung.png'&&!!p.subject.trim()&&!!p.body.trim();
   d[3]=d[3]&&d[2];
   const score=+d[0]+.5*p.login+.5*d[1]+2*d[2]+.5*d[3]+.5*d[5];
   return {score,steps:d.filter(Boolean).length,classification:correct.length+'/'+count,missing:d.map((v,i)=>v?'':'NV'+(i+1)).filter(Boolean).join(', '),product:d[2]};
@@ -37,6 +37,7 @@ function grade_(p){
 var $=function(id){return document.getElementById(id)},data=new Map(),selected,visible=[],rosters={};
 function importOne(p){
  var g=grade_(p),old=data.get(p.id);
+ if(g.product)p.to=p.to.replace(/@thumophong\.example$/i,'@phtin.hht');
  if(old && old.p.rev>=p.rev)return false;
  data.set(p.id,{p:p,g:g,grade:'',review:''});
  if(!Array.from($('lop').options).some(function(o){return o.value===p.lop}))$('lop').add(new Option(p.lop,p.lop));
