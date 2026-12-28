@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+  <!-- Tin6MoPhongEmail V3.1.1 · Bài 8 – Thư điện tử · Rút gọn hướng dẫn và thông báo học sinh -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="artifact-type" content="tool">
@@ -1054,7 +1055,7 @@
     <!-- Top Index Header (Handbook) -->
     <header class="index-header">
       <div class="index-meta">
-        Bài 8 · Thư điện tử <small> / Tin học 6 · V3.1</small>
+        Bài 8 · Thư điện tử <small> / Tin học 6</small>
       </div>
       <div class="index-actions">
         <span class="status-tag" id="global-progress-tag" aria-live="polite"></span>
@@ -1311,7 +1312,7 @@
       try {
         window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(getSavableState()));
       } catch (err) {
-        document.getElementById('warning').textContent='Trình duyệt chặn lưu tạm. Đừng tải lại trước khi lưu kết quả.';
+        document.getElementById('warning').textContent='Em hãy giữ trang này mở và báo thầy cô để tránh mất bài.';
       }
     }
     function escapeHtml(str) {
@@ -1503,8 +1504,8 @@
       document.querySelector('.stepper-nav').innerHTML=titles.map(function(t,i){
         return `<button type="button" class="step-btn ${f[i]?'is-done ':''}${next===i+1?'is-active':''}" ${DEMO?'onclick="demoJump('+(i+1)+')"':'disabled'}><span class="step-badge">${f[i]?'✓':i+1}</span><span class="step-title">${t}</span></button>`;
       }).join('');
-      var prompts=['Dùng thông tin giả lập. Ghi nhớ địa chỉ và mật khẩu bài tập.',a.loggedIn?'Mở thư giao nhiệm vụ của cô Lan và chọn tệp cần gửi.':'Đăng nhập bằng tài khoản vừa tạo.','Gửi thiệp cho Bảo Nam hoặc Thu Hà. Chỉ đính kèm ThiepChucMung.png.','Mở mục Đã gửi, chọn thư mới nhất gửi bạn rồi xác nhận đã kiểm tra.','Xem phản hồi. Phân loại ít nhất 3 thư mẫu, có cả thư hợp lệ và thư rác. Đã chọn '+s.count+'/5.'+(EXAM_MODE?'':' Đúng '+(s.safeCorrect+s.spamCorrect)+'/'+s.count+'.'),a.loggedIn?'Đăng xuất an toàn sau khi hoàn tất.':'Đã đăng xuất. Mở bảng tổng kết hoặc đăng nhập lại để bổ sung.'];
-      document.getElementById('brief').textContent=(DEMO?'GV chọn nhiệm vụ trên thanh tiến độ để trình diễn. ':'')+(a.showReport?'Đối chiếu kết quả với phiếu B3 trước khi đổi học sinh.':a.notice||prompts[next-1]);
+      var prompts=['Dùng thông tin giả lập. Ghi nhớ địa chỉ và mật khẩu bài tập.',a.loggedIn?'Mở thư giao nhiệm vụ của cô Lan và chọn tệp cần gửi.':'Đăng nhập bằng tài khoản vừa tạo.','Gửi thiệp cho Bảo Nam hoặc Thu Hà. Chỉ đính kèm ThiepChucMung.png.','Mở mục Đã gửi, chọn thư mới nhất gửi bạn rồi xác nhận đã kiểm tra.','Xem phản hồi. Phân loại ít nhất 3 thư mẫu, có cả thư hợp lệ và thư rác. Đã chọn '+s.count+'/5.'+(EXAM_MODE||!s.count?'':' Đúng '+(s.safeCorrect+s.spamCorrect)+'/'+s.count+'.'),a.loggedIn?'Đăng xuất an toàn sau khi hoàn tất.':'Đã đăng xuất. Mở bảng tổng kết hoặc đăng nhập lại để bổ sung.'];
+      document.getElementById('brief').textContent=(DEMO?'GV chọn nhiệm vụ trên thanh tiến độ để trình diễn. ':'')+(a.showReport?'Em hãy đối chiếu với phiếu B3 và lưu kết quả trước khi nhường máy.':a.notice||prompts[next-1]);
     }
     // Dùng chung một mẫu cho phần đọc của HS và nút chèn khi GV trình diễn.
     function letterModel(target){
@@ -1558,7 +1559,7 @@
       btn.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">restart_alt</span> Làm lại từ đầu`;
     }
     function handleResetAll(btn) {
-      if(busy){alert('Đang gửi kết quả. Em hãy đợi xác nhận.');return}
+      if(busy){alert('Đang gửi bài. Em chờ một chút nhé.');return}
       if (!btn) return;
       if (btn.dataset.armed !== `true`) {
         btn.dataset.armed = `true`;
@@ -2049,7 +2050,7 @@
     // =========================================================================
     function renderApp() {
       if(cloud && appState.currentStep===1 && !appState.accountCreated){
-        document.getElementById('cloudSetup').innerHTML='<div class="result"><b>Ca thực hành</b> '+groupFields()+cloudControls()+'<div id="sync" role="status">'+escapeHtml(syncMsg)+'</div></div>';
+        document.getElementById('cloudSetup').innerHTML='<div class="result"><b>Thông tin học sinh</b> '+groupFields()+cloudControls()+'<div id="sync" role="status">'+escapeHtml(syncMsg)+'</div></div>';
       }else document.getElementById('cloudSetup').innerHTML='';
       renderStepper();
       renderGuidanceSidebar();
@@ -2071,7 +2072,7 @@
             <span class="material-symbols-outlined" aria-hidden="true">how_to_reg</span>
             Bước 1: Tài khoản đã được tạo
           </div>
-          <span class="sim-window-tag">Đối chiếu SGK Hình 3.10</span>
+          ${DEMO?'<span class="sim-window-tag">Đối chiếu SGK Hình 3.10</span>':''}
         </div>
         <div class="sim-body">
           <table class="summary-table">
@@ -2106,7 +2107,7 @@
             <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
             Bước 1: Tạo tài khoản thư điện tử giả lập
           </div>
-          <span class="sim-window-tag">Đối chiếu SGK Hình 3.10</span>
+          ${DEMO?'<span class="sim-window-tag">Đối chiếu SGK Hình 3.10</span>':''}
         </div>
         <div class="sim-body">
           <div class="inset inset-warning" role="note">
@@ -2218,7 +2219,7 @@
               </button>
               ${EXAM_MODE ? `` : `<button type="button" class="btn btn-secondary" onclick="fillDemoAccount()">
                 <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
-                Điền dữ liệu mẫu (nhớ mật khẩu mẫu để đăng nhập)
+                Điền thông tin mẫu
               </button>`}
             </div>
           </form>
@@ -2253,7 +2254,7 @@
             <span class="material-symbols-outlined" aria-hidden="true">login</span>
             ${appState.hasLoggedOut ? `Trang đăng nhập hộp thư` : `Bước 2: Đăng nhập vào hộp thư điện tử`}
           </div>
-          <span class="sim-window-tag">Đối chiếu SGK Hình 3.11</span>
+          ${DEMO?'<span class="sim-window-tag">Đối chiếu SGK Hình 3.11</span>':''}
         </div>
         <div class="sim-body">
           <div class="inset inset-positive">
@@ -2262,7 +2263,7 @@
               ${appState.hasLoggedOut ? `Em đã đăng xuất an toàn!` : `Tạo tài khoản giả lập thành công!`}
             </div>
             ${appState.hasLoggedOut ? `
-              <p>Màn hình đã trở về trang đăng nhập, người dùng máy sau không xem được thư của em.</p>
+              <p>Em hãy xem bảng tổng kết trước khi nhường máy cho bạn.</p>
               ${appState.completedSteps.step5 ? `<button type="button" class="btn btn-sm" style="margin-top:var(--space-sm);" onclick="openReport()">
                 <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
                 Xem bảng tổng kết
@@ -2310,7 +2311,7 @@
           <div class="sim-window-bar">
             <div class="sim-window-title">
               <span class="material-symbols-outlined" aria-hidden="true">lock</span>
-              Phiên đăng nhập đã đóng
+              Em đã đăng xuất
             </div>
             <span class="sim-window-tag">Chưa đăng nhập</span>
           </div>
@@ -2347,7 +2348,7 @@
             <span class="material-symbols-outlined" aria-hidden="true">inbox</span>
             ${appState.composeOpen?'NV3 · Soạn và gửi thiệp':'Hộp thư mô phỏng'}
           </div>
-          <span class="sim-window-tag">${figTag}</span>
+          ${DEMO?'<span class="sim-window-tag">'+figTag+'</span>':''}
         </div>
         <div class="gmail-shell">
           <div class="gmail-topbar">
@@ -2681,7 +2682,7 @@
       pane.innerHTML = `
         <div class="compose-box">
           <div class="compose-titlebar">
-            <span>Thư mới (SGK Hình 3.13)</span>
+            <span>Thư mới${DEMO?' (SGK Hình 3.13)':''}</span>
             <button type="button" class="btn btn-secondary btn-sm" onclick="closeComposeBox()">Đóng</button>
           </div>
           <form class="compose-fields" onsubmit="submitSendMail(event)" novalidate>
@@ -2746,7 +2747,7 @@
                 Cẩn trọng khi sử dụng máy tính dùng chung ở phòng máy!
               </div>
               <p>
-                Hiện tại tài khoản <strong>${escapeHtml(fullEmail)}</strong> vẫn đang trong trạng thái đăng nhập. Nếu em chỉ đóng cửa sổ hoặc đứng dậy ra về, bạn ngồi ca sau có thể đọc trộm thư hoặc gửi thư mạo danh em.
+                Em hãy đăng xuất để người dùng máy sau không thể gửi thư bằng tài khoản của em.
               </p>
             </div>
           <p>${flags().slice(0,5).every(Boolean)?'Đã hoàn thành NV1–NV5.':'Còn nhiệm vụ chưa xong. Em có thể quay lại hoặc đăng xuất và đăng nhập lại để tiếp tục.'}</p>
@@ -2785,7 +2786,7 @@
         var unameOk = !validateUsername(acc.username);
         var nameOk = !!((acc.lastName || ``).trim() && (acc.firstName || ``).trim());
         html = `
-          <h2 class="aside-heading">Tiêu chí Bước 1 (Hình 3.10)</h2>
+          <h2 class="aside-heading">Tiêu chí Bước 1${DEMO?' (Hình 3.10)':''}</h2>
           <ul class="checklist-ul">
             <li>
               <span class="material-symbols-outlined ${nameOk ? `check-icon-done` : `check-icon-todo`}" aria-hidden="true">${nameOk ? `check_box` : `check_box_outline_blank`}</span>
@@ -2813,12 +2814,12 @@
             </li>
           </ul>
           <div class="inset" style="margin-top: var(--space-md); margin-bottom: 0;">
-            <strong>Ghi nhớ SGK:</strong> Không dùng ngày sinh hay dãy số dễ đoán (như <code>12345678</code>) làm mật khẩu.
+            <strong>Ghi nhớ:</strong> Không dùng ngày sinh hay dãy số dễ đoán (như <code>12345678</code>) làm mật khẩu.
           </div>
         `;
       } else if (step === 2) {
         html = `
-          <h2 class="aside-heading">Tiêu chí Bước 2 (Hình 3.11)</h2>
+          <h2 class="aside-heading">Tiêu chí Bước 2${DEMO?' (Hình 3.11)':''}</h2>
           <p style="margin-top:0;">Em hãy dùng đúng tài khoản giả lập đã tạo để đăng nhập.</p>
           ${canHintAddress() ? `<div class="inset">
             <strong>Địa chỉ thư:</strong><br>
@@ -2840,7 +2841,7 @@
     async function initApp() {
       try{var saved=JSON.parse(sessionStorage.getItem(STORAGE_KEY)||'null');
         if(saved && saved.account && !DEMO)appState=mergeSavedState(saved);
-      }catch(e){document.getElementById('warning').textContent='Không khôi phục được phiên. Hãy báo giáo viên.';}
+      }catch(e){document.getElementById('warning').textContent='Chưa mở lại được bài của em. Hãy báo thầy cô.';}
       renderApp();
       try {
         if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
@@ -2870,15 +2871,17 @@
       var fields=groupFields();
       var review=INITIAL_MAILS.map(function(m,i){return '<p><b>'+h(m.subject)+'</b> · '+(p.answers[i]===m.truth?'Đúng':p.answers[i]?'Xem lại':'Chưa chọn')+'<br>'+h(m.clueExplain)+'</p>'}).join('');
       ws.innerHTML=`<div class="sim-body result"><h2>${result}</h2>${fields}
-      <table class="summary-table"><thead><tr><th>Nhiệm vụ</th><th>Minh chứng</th><th>Trạng thái</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="summary-table"><thead><tr><th>Nhiệm vụ</th><th>Việc em đã làm</th><th>Kết quả</th></tr></thead><tbody>${rows}</tbody></table>
       ${p.to?`<details open><summary>Sản phẩm gửi bạn</summary><b>${h(p.subject)}</b> · ${h(p.file)}<div style="white-space:pre-wrap">${h(p.body)}</div></details>`:''}
       <details><summary>Xem lại cách phân loại</summary>${review}</details>
-      <p>Phân loại dùng để nhận xét. Giáo viên đánh giá chủ đề, lời chào, lời kết và lời chúc.</p>
-      <div class="noPrint"><button class="btn btn-secondary" onclick="window.print()">In kết quả</button>
-      ${DEMO?'':`<button class="btn" onclick="exportWork()">Lưu kết quả JSON</button>`}
+
+      <div class="noPrint">
+      ${cloudControls()}<div role="status" id="sync">${escapeHtml(syncMsg)}</div>
+      <button class="btn btn-secondary" onclick="window.print()">In kết quả</button>
+      ${DEMO?'':`<button class="btn" onclick="exportWork()">Lưu bài về máy</button>`}
       <button class="btn btn-secondary" onclick="reloginAfterLogout()">Đăng nhập lại</button>
       <button class="btn btn-secondary" onclick="nextStudent()">Học sinh tiếp theo</button>
-      ${cloudControls()}<div role="status" id="sync">${escapeHtml(syncMsg)}</div></div></div>`;
+      </div></div>`;
     }
     function validGroup(p){
       return /^[6][A-Z.][0-9]{1,2}$/.test(p.lop)&&/^\d{1,3}$/.test(p.may)&&+p.may>0&&p.stt.length>0&&p.stt.every(function(x){return /^\d{1,2}$/.test(x)&&+x>=1&&+x<=50})&&(p.stt.length<2||+p.stt[0]!==+p.stt[1]);
@@ -2894,9 +2897,10 @@
       setTimeout(function(){URL.revokeObjectURL(link.href)},3000);
     }
     function nextStudent(){
-      if(busy){alert('Đang gửi kết quả. Em hãy đợi xác nhận.');return}
-      if(cloud&&appState.allowSend&&fingerprint(snapshot())!==lastHash&&!confirm('GV chưa xác nhận lưu. Em đã lưu tệp JSON dự phòng chưa?'))return;
-      if(!confirm('Đã lưu kết quả chưa? Tiếp tục sẽ xoá bài trên thẻ này.'))return;
+      if(busy){alert('Đang gửi bài. Em chờ một chút nhé.');return}
+      var pending=cloud&&fingerprint(snapshot())!==lastHash;
+      var question=pending?'Chưa biết thầy cô đã nhận đủ bài chưa. Nếu chưa lưu bài về máy, hãy chọn Hủy.':'Em đã lưu bài chưa?';
+      if(!confirm(question+' Tiếp tục sẽ xóa bài trên máy để bạn khác thực hành.'))return;
       appState=createDefaultState();syncMsg=lastHash="";renderApp();persistState();window.scrollTo(0,0);
     }
 
@@ -2909,36 +2913,47 @@
       var el=document.getElementById('sync');
       if(el)el.textContent=msg;
     }
+    function receipt(p){
+      return p.done[5]?'Đã gửi kết quả cho thầy cô.':'Đã lưu tiến độ của em.';
+    }
     function fingerprint(p){return JSON.stringify(Object.assign({},p,{rev:0}))}
     async function upload(manual){
       if(!cloud||busy||!appState.allowSend)return;
       var a=appState,p=snapshot(),hash=fingerprint(p);
       if(!validGroup(p)){if(manual)alert('Kiểm tra lớp, máy, STT.');return}
-      if(lastHash===hash){syncStatus('Đã lưu trên bảng giáo viên.');return}
+      if(lastHash===hash){syncStatus(receipt(p));return}
       if(!manual&&Date.now()<attempt)return;
-      busy=true;syncStatus('Đang gửi kết quả…');
+      busy=true;syncStatus('Đang gửi bài…');
       p.rev=++a.revision;persistState();
       var ctrl=new AbortController(),timer=setTimeout(function(){ctrl.abort()},20000);
       try{
         var r=await fetch(web,{method:'POST',body:JSON.stringify({key:key,work:p}),signal:ctrl.signal,credentials:'omit'});
         var ack=await r.json();
         if(a!==appState||!a.allowSend)return;
+        if(ack.closed){
+          a.allowSend=false;
+          persistState();
+          syncStatus(a.showReport?'Đã hết giờ nhận bài. Em hãy lưu bài về máy và báo thầy cô.':'Thầy cô đã đóng lượt nhận bài. Em hãy xin đường dẫn mới.');
+          return;
+        }
         if(!ack.ok||ack.id!==p.id||ack.rev!==p.rev)throw Error('Chưa xác nhận');
         lastHash=hash;
-        syncStatus(hash===fingerprint(snapshot())?'Đã lưu trên bảng giáo viên.':'Còn thay đổi chờ gửi.');
+        syncStatus(hash===fingerprint(snapshot())?receipt(p):'Đang lưu phần em vừa làm…');
       }catch(e){
         attempt=Date.now()+40000;
-        if(a===appState&&a.allowSend)syncStatus('Chưa xác nhận. Sẽ thử lại. Em có thể lưu JSON để nộp.');
+        if(a===appState&&a.allowSend)syncStatus(a.showReport?'Chưa biết thầy cô đã nhận bài chưa. Em hãy lưu bài về máy rồi thử gửi lại.':'Chưa lưu được tiến độ. Em cứ làm tiếp và giữ trang này mở.');
       }finally{clearTimeout(timer);busy=false}
     }
     function connectClass(){
-      if(!validGroup(snapshot()))return alert('Nhập lớp 6A8 hoặc 6.8, số máy và STT 1–50, không trùng nhau.');
+      if(!validGroup(snapshot()))return alert('Em hãy kiểm tra lớp, số máy và số thứ tự từ 1 đến 50. Hai bạn cần nhập hai số khác nhau.');
       appState.allowSend=true;persistState();upload(true);
     }
     function cloudControls(){
       if(DEMO)return '<p>Bản trình diễn không gửi dữ liệu.</p>';
-      if(!cloud)return '<p>Chế độ ngoại tuyến · Lưu JSON để giáo viên thu bài.</p>';
-      return '<p>Chỉ dùng liên kết do GV cung cấp. Khi bấm đồng bộ, lớp, máy, STT, tiến độ và thư gửi bạn sẽ được gửi tới bảng của ca học. Chỉ dùng tên giả trong thư.</p><button type="button" class="btn" onclick="connectClass()">Gửi và đồng bộ với GV</button>';
+      if(!cloud)return '<p>Chọn <b>Lưu bài về máy</b> rồi nộp tệp cho thầy cô.</p>';
+      var label=appState.showReport?'Gửi kết quả cho thầy cô':'Gửi tiến độ cho thầy cô';
+      var hint=appState.showReport?'':'<p>Thầy cô sẽ nhận thông tin trên, tiến độ và thư em viết. Chỉ dùng tên giả trong thư.</p>';
+      return hint+'<button type="button" class="btn" onclick="connectClass()">'+label+'</button>';
     }
     setInterval(function(){upload(false)},40000);
     window.addEventListener('online',function(){upload(true)});
