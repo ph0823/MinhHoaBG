@@ -1,6 +1,8 @@
 // Gắn vào một Google Sheet riêng. Không công khai quyền xem bảng tính.
 const HEADER=["Mã lượt","Cập nhật","Lớp","Máy","STT 1","STT 2","Chế độ","Tiến độ","Thực hành /5","Giao tiếp /1","Tổng /6","Phân loại","Người nhận","Chủ đề","Lời chúc","Tệp","Cần bổ sung","Nhận xét GV","Phiên bản"];
 const TAB='K6_Bai8_Email';
+// Dán URL /exec ở mục Quản lý các tùy chọn triển khai vào giữa hai dấu nháy.
+const WEB_APP_URL='';
 function onOpen(){
   SpreadsheetApp.getUi().createMenu('Thư điện tử 6')
     .addItem('Mở ca học và tạo liên kết','startClass')
@@ -11,7 +13,7 @@ function startClass(){
   const sh=book.getSheetByName(TAB)||book.insertSheet(TAB);
   if(!sh.getLastRow())sh.appendRow(HEADER);
   if(sh.getRange(1,1,1,HEADER.length).getValues()[0].join('|')!==HEADER.join('|'))throw Error('Sai cấu trúc trang tính');
-  const url=ScriptApp.getService().getUrl();
+  const url=WEB_APP_URL.trim() || ScriptApp.getService().getUrl();
   if(!url||!url.endsWith('/exec'))throw Error('Cần triển khai ứng dụng web trước.');
   const key=Utilities.getUuid();
   PropertiesService.getScriptProperties().setProperties({BOOK:book.getId(),KEY:key,END:String(Date.now()+3*3600000)});
@@ -47,7 +49,7 @@ function save_(sh,p){
   const first=[p.id,new Date(),p.lop,+p.may,+p.stt[0],+p.stt[1]||'',p.mode,g.steps+' / 6',g.score];
   const last=[g.classification+' đúng',...(g.product?[p.to,plain_(p.subject),plain_(p.body),p.file]:['','','','']),g.missing];
   sh.getRange(row,1,1,9).setValues([first]);
-  sh.getRange(row,11).setFormula('=IF(ISNUMBER(J'+row+'),I'+row+'+J'+row+',"")');
+  sh.getRange(row,11).setFormula('=IF(ISNUMBER(J'+row+');I'+row+'+J'+row+';"")');
   sh.getRange(row,12,1,6).setValues([last]);
   sh.getRange(row,2).setNumberFormat('dd/MM/yy HH:mm');
   sh.getRange(row,19).setValue(p.rev);
