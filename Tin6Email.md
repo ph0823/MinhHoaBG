@@ -6,7 +6,7 @@ Tải riêng Tin6MoPhongEmail.html xuống máy học sinh và Tin6EmailGV.html 
 
 | Chế độ | Cách mở | Cách sử dụng |
 |---|---|---|
-| Luyện tập | [Mở bài](https://ph0823.github.io/MinhHoaBG/Tin6MoPhongEmail.html) | Ở NV1, chọn **Hiện thông tin mẫu** để tham khảo. HS tự nhập thông tin giả lập khác với mẫu và tự đánh dấu ô xác nhận. Ở NV3, nhìn Chủ đề mẫu và Nội dung mẫu trong Hướng dẫn để tự gõ. |
+| Luyện tập | [Mở bài](https://ph0823.github.io/MinhHoaBG/Tin6MoPhongEmail.html) | Ở NV1, chọn **Hiện thông tin mẫu** dưới khung Tiêu chí Bước 1. **Xoá tất cả** chỉ làm trống phần đăng ký, giữ lớp, máy và STT. HS tự nhập thông tin giả lập khác với mẫu và tự đánh dấu ô xác nhận. Ở NV3, nhìn Chủ đề mẫu và Nội dung mẫu trong Hướng dẫn để tự gõ. |
 | Trình diễn | [Mở bản GV](https://ph0823.github.io/MinhHoaBG/Tin6MoPhongEmail.html?demo=1) | Ở NV1, GV có thể chọn **Điền thông tin mẫu**. Chọn NV trên thanh tiến độ để dựng tình huống mẫu. Ở NV3, chọn người nhận rồi bấm Chèn mẫu thư để điền nhanh chủ đề và nội dung. Chuyển NV sẽ tạo lại dữ liệu trình diễn |
 | Kiểm tra | [Mở bản kiểm tra](https://ph0823.github.io/MinhHoaBG/Tin6MoPhongEmail.html?kiemtra=1) | Tự gõ địa chỉ và viết thư. Xem giải thích sau khi đăng xuất |
 | Giáo viên | [Mở bảng GV](https://ph0823.github.io/MinhHoaBG/Tin6EmailGV.html) | Đọc tệp JSON, nhận xét và xuất CSV |
@@ -26,7 +26,7 @@ Mở đầu 3 phút, khám phá 8 phút, thực hành 22 phút, luyện tập 7 
 | 5 | Phân loại ít nhất 3 thư mẫu, có đủ hai loại. Sửa các lựa chọn sai để hoàn thành | Đối chiếu cả Hộp thư đến và Thư rác |
 | 6 | Đăng xuất, mở tổng kết, điền lớp, số máy và STT. Chọn Lưu bài về máy hoặc Gửi kết quả cho thầy cô | Kết quả đã tải về hoặc có xác nhận từ GV |
 
-Một máy hai em thì em A thao tác NV1–2, em B thao tác NV3–4, luân phiên ở NV5–6. Mỗi em làm phiếu riêng. Địa chỉ hai bạn là namtb6a@thumophong.example và halt6a@thumophong.example. Thư gửi cô Lan hay CLB là hoạt động mở rộng. Gửi lại cho một bạn sẽ thay sản phẩm chính và yêu cầu xác nhận lại NV4.
+Một máy hai em thì em A thao tác NV1–2, em B thao tác NV3–4, luân phiên ở NV5–6. Mỗi em làm phiếu riêng. Địa chỉ hai bạn là namtb6a@phtin.hht và halt6a@phtin.hht. Thư gửi cô Lan hay CLB là hoạt động mở rộng. Gửi lại cho một bạn sẽ thay sản phẩm chính và yêu cầu xác nhận lại NV4.
 
 ## Thu bài ngoại tuyến
 
@@ -49,6 +49,7 @@ Nếu sử dụng bảng Bài 8 đã được cấu hình, bắt đầu từ bư
 1. Dùng bảng tính riêng tư, chỉ chia sẻ cho giáo viên. Mở Tiện ích mở rộng → Apps Script trong bảng tính. Tạo dự án gắn với bảng mới, chép nội dung Email6.gs vào tệp mã, lưu và tải lại bảng. Tránh thay thế mã của dự án khác.
 2. Triển khai phiên bản mới dạng Ứng dụng web, chạy với tư cách chủ sở hữu. Chỉ dùng phạm vi truy cập được trường cho phép. Máy học sinh cần gửi được POST tới URL /exec mà không đăng nhập. Nếu không thể cấp phạm vi này, dùng cách thu JSON.
    Sau khi triển khai, sao chép URL ứng dụng web kết thúc bằng `/exec` trong Quản lý các tùy chọn triển khai. Dán vào biến `WEB_APP_URL` ở đầu mã trong dự án gắn với bảng tính và lưu. Nếu đổi mã xử lí bài nộp, cập nhật phiên bản tại chính bản triển khai hiện hữu để giữ URL.
+   Với bản nhận bài số 2, địa chỉ trong cột Người nhận vẫn dùng đuôi cũ để giữ điểm. Khi cập nhật Email6.gs, giữ nguyên WEB_APP_URL của dự án, chọn phiên bản mới trong bản triển khai đang dùng. Bài nhận sau cập nhật sẽ hiển thị đuôi @phtin.hht.
 3. Trong bảng tính, mở menu Thư điện tử 6 → Mở ca học và tạo liên kết. Cấp quyền khi được yêu cầu. Trang K6_Bai8_Email được tạo nếu chưa có. Sao chép trọn liên kết cho lớp. Phần sau dấu # chứa mã nộp bài, không đăng công khai. Mỗi ca có hiệu lực 3 giờ. Mở ca mới thay mã ca trước.
 4. HS nhập lớp, máy và STT, chọn **Gửi tiến độ cho thầy cô**. Ứng dụng kiểm tra thay đổi mỗi 40 giây và gửi khi đăng xuất. Nếu đổi thông tin nhóm ở bảng tổng kết, chọn **Gửi kết quả cho thầy cô**. Khi chưa xác nhận hoặc đã đóng ca, chọn **Lưu bài về máy** để giữ tệp JSON dự phòng. Không đóng thẻ nếu chưa có bản lưu.
 5. GV kiểm tra dòng trên bảng. Cột J nhập điểm giao tiếp từ 0 đến 1, cột R ghi nhận xét. Cột K cộng điểm thực hành và giao tiếp. Đóng ca bằng menu khi xong. Bảng HTML đọc JSON độc lập. Theo dõi trực tuyến ngay trên Google Sheets.
