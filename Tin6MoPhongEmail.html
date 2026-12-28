@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <!-- Tin6MoPhongEmail V3.1.2 · Bài 8 – Thư điện tử · NV1 chỉ xem mẫu, điền nhanh dành cho GV -->
+  <!-- Tin6MoPhongEmail V3.1.3 · Bài 8 – Thư điện tử · Đổi đuôi thư mô phỏng, thu gọn NV1 -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="artifact-type" content="tool">
@@ -916,7 +916,12 @@
       color: var(--on-surface-variant);
     }
     /* Sidebar Rubric & Checklist */
-    .sample-account{margin:10px 0 0;padding:12px;background:#eff6ff;color:#143354;border-left:4px solid #245488;overflow-wrap:anywhere}
+    #account-example-slot:not(:empty){margin-top:10px}
+    #example-button{width:100%;justify-content:center}
+    .sample-account dl>div:nth-child(5){grid-column:1/-1}
+    .sample-account dl>div:last-child{grid-column:1/-1}
+    .sample-account dl>div{min-width:0}
+    .sample-account{margin:6px 0 0;padding:10px;background:#eff6ff;color:#143354;border-left:4px solid #245488;overflow-wrap:anywhere}
     .sample-account dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;margin:8px 0 0}
     .sample-account dt{font-weight:700;font-size:14px}
     .sample-account dd{margin:0}
@@ -1085,6 +1090,7 @@
         <div class="aside-panel" id="guidance-sidebar">
           <!-- Rendered dynamically by JS -->
         </div>
+        <div id="account-example-slot"></div>
       </aside>
     </main>
   </div>
@@ -1099,13 +1105,13 @@
     var params=new URLSearchParams(location.search);
     var EXAM_MODE=params.get('kiemtra')==='1', DEMO=!EXAM_MODE && params.get('demo')==='1';
     var mode=EXAM_MODE?'Kiểm tra':DEMO?'Trình diễn':'Luyện tập';
-    // Tên miền giả lập (đuôi .example được dành riêng cho ví dụ, không trùng địa chỉ thật).
-    var DOMAIN_SUFFIX = `@thumophong.example`;
+    // Địa chỉ chỉ dùng nội bộ trong mô phỏng.
+    var DOMAIN_SUFFIX = `@phtin.hht`;
     // Danh sách địa chỉ nhận được thư. Gửi tới địa chỉ khác sẽ bị trả lại.
     // role: `friend` (bạn), `teacher` (cô giáo), `club` (câu lạc bộ)
     var SAMPLE_RECIPIENTS = [
-      { label: `Bạn Bảo Nam (6A)`, name: `Trần Bảo Nam (6A)`, sign: `Bảo Nam`, email: `namtb6a@thumophong.example`, role: `friend` },
-      { label: `Bạn Thu Hà (6A)`, name: `Lê Thu Hà (6A)`, sign: `Thu Hà`, email: `halt6a@thumophong.example`, role: `friend` },
+      { label: `Bạn Bảo Nam (6A)`, name: `Trần Bảo Nam (6A)`, sign: `Bảo Nam`, email: `namtb6a${DOMAIN_SUFFIX}`, role: `friend` },
+      { label: `Bạn Thu Hà (6A)`, name: `Lê Thu Hà (6A)`, sign: `Thu Hà`, email: `halt6a${DOMAIN_SUFFIX}`, role: `friend` },
       { label: `Cô Lan (GV Tin học)`, name: `Cô Nguyễn Thị Lan`, sign: `Cô Nguyễn Thị Lan`, email: `lan.gv.tinhoc@truongthcs.edu.vn`, role: `teacher` },
       { label: `CLB Tin học trẻ`, name: `CLB Tin học trẻ THCS`, sign: `Ban chủ nhiệm CLB Tin học trẻ`, email: `clbtinhoc@truongthcs.edu.vn`, role: `club` }
     ];
@@ -1188,7 +1194,7 @@
       {
         id: `mail_3`,
         senderName: `Trần Bảo Nam (6A)`,
-        senderEmail: `namtb6a@thumophong.example`,
+        senderEmail: `namtb6a${DOMAIN_SUFFIX}`,
         subject: `Chia sẻ sơ đồ tóm tắt kiến thức Bài 8`,
         snippet: `Chào bạn, mình gửi bạn phần ghi chú ngắn về cấu trúc địa chỉ email...`,
         time: `09:05`,
@@ -1301,6 +1307,15 @@
       [`completedSteps`, `account`, `loginDraft`, `compose`, `mistakes`].forEach(function (key) {
         merged[key] = Object.assign({}, base[key], saved[key]);
       });
+      // Chỉ chuyển các trường địa chỉ trong phiên cũ, giữ nguyên nội dung HS đã gõ.
+      function migrate(address){
+        return (address||'').replace(/@thumophong\.example$/i,DOMAIN_SUFFIX);
+      }
+      merged.account.parentEmail=migrate(merged.account.parentEmail);
+      merged.loginDraft.emailInput=migrate(merged.loginDraft.emailInput);
+      merged.compose.to=migrate(merged.compose.to);
+      merged.sentMails.forEach(function(m){m.to=migrate(m.to)});
+      merged.incomingMails.forEach(function(m){m.senderEmail=migrate(m.senderEmail)});
       return merged;
     }
     // Mã băm một chiều đơn giản, đủ cho bài mô phỏng (không dùng cho hệ thống thật).
@@ -1382,6 +1397,7 @@
       appState.viewExample=panel.hidden;
       panel.hidden=!appState.viewExample;
       button.setAttribute('aria-expanded',String(appState.viewExample));
+      if(appState.viewExample)panel.scrollIntoView({block:'nearest'});
       button.textContent=appState.viewExample?'Ẩn thông tin mẫu':'Hiện thông tin mẫu';
     }
     function validateUsername(uname) {
@@ -1663,6 +1679,17 @@
     function toggleRegPasswordVis() {
       appState.showPasswordReg = !appState.showPasswordReg;
       renderStep1Workspace();
+    }
+    function clearRegistration(){
+      if(appState.currentStep!==1 || appState.accountCreated)return;
+      appState.account=createDefaultState().account;
+      appState.regConfirmPassword='';
+      appState.regErrors={};
+      appState.showPasswordReg=false;
+      renderStep1Workspace();
+      renderGuidanceSidebar();
+      persistState();
+      document.getElementById('reg-lastname').focus();
     }
     function fillDemoAccount() {
       if(!DEMO || appState.accountCreated)return;
@@ -2043,7 +2070,7 @@
         system: true,
         bounced: true,
         senderName: `Hệ thống thư mô phỏng`,
-        senderEmail: `khong-tra-loi@thumophong.example`,
+        senderEmail: `khong-tra-loi${DOMAIN_SUFFIX}`,
         subject: `Không gửi được thư: ${sent.subject}`,
         snippet: `Không tìm thấy địa chỉ người nhận...`,
         time: `Vừa xong`,
@@ -2171,7 +2198,6 @@
             <p>
               Em hãy tự đặt thông tin và mật khẩu cho bài tập. Không dùng thông tin thật.
             </p>
-            ${accountReference()}
           </div>
           <form onsubmit="submitCreateAccount(event)" novalidate>
             <div class="input-row-2">
@@ -2271,6 +2297,7 @@
                 <span class="material-symbols-outlined" aria-hidden="true">how_to_reg</span>
                 Tạo tài khoản giả lập
               </button>
+              <button type="button" class="btn btn-secondary" id="clear-registration" onclick="clearRegistration()" title="Xoá thông tin vừa nhập ở Bước 1">Xoá tất cả</button>
               ${!DEMO ? `` : `<button type="button" class="btn btn-secondary" onclick="fillDemoAccount()">
                 <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
                 Điền thông tin mẫu
@@ -2888,6 +2915,11 @@
         `;
       } else { html=helpText(); }
       sb.innerHTML = html;
+      var slot=document.getElementById('account-example-slot');
+      if(step===1 && !appState.accountCreated && !DEMO && !EXAM_MODE){
+        if(!slot.firstElementChild || document.getElementById('example-panel').hidden===!!appState.viewExample)
+          slot.innerHTML=accountReference();
+      }else slot.textContent='';
     }
     // =========================================================================
     // STARTUP INITIALIZATION
@@ -2971,6 +3003,12 @@
       return p.done[5]?'Đã gửi kết quả cho thầy cô.':'Đã lưu tiến độ của em.';
     }
     function fingerprint(p){return JSON.stringify(Object.assign({},p,{rev:0}))}
+    // Bản nhận bài v2 chỉ chấm theo địa chỉ cũ. Giữ địa chỉ mới trong recipient
+    // để bản nhận bài mới ghi đúng địa chỉ mà học sinh thấy.
+    function submissionForSheet(p){
+      if(!/^(namtb6a|halt6a)@phtin\.hht$/i.test(p.to))return p;
+      return Object.assign({},p,{recipient:p.to,to:p.to.split('@')[0]+'@thumophong.example'});
+    }
     async function upload(manual){
       if(!cloud||busy||!appState.allowSend)return;
       var a=appState,p=snapshot(),hash=fingerprint(p);
@@ -2981,7 +3019,7 @@
       p.rev=++a.revision;persistState();
       var ctrl=new AbortController(),timer=setTimeout(function(){ctrl.abort()},20000);
       try{
-        var r=await fetch(web,{method:'POST',body:JSON.stringify({key:key,work:p}),signal:ctrl.signal,credentials:'omit'});
+        var r=await fetch(web,{method:'POST',body:JSON.stringify({key:key,work:submissionForSheet(p)}),signal:ctrl.signal,credentials:'omit'});
         var ack=await r.json();
         if(a!==appState||!a.allowSend)return;
         if(ack.closed){
