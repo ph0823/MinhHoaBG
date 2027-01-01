@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090b0f">
-<title>TIVI NGUYÊN NHI — LG webOS / Mobile V3.9.0</title>
+<title>TIVI NGUYÊN NHI — LG webOS / Mobile V3.9.1</title>
 
 <style>
 :root{--accent:#ef4444;--focus:#facc15;--bg:#090b0f;--panel:rgba(12,15,21,.94);--text:#fff;--muted:#aab2c0;--safe:clamp(10px,2vw,24px);--bar-h:clamp(80px,17vw,190px)}
@@ -169,6 +169,9 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 .switchCover.choices .switchSpinner{display:none}
 .switchCover.choices .switchContent{max-width:96%}
 @media(max-width:767px){.switchCover.choices .switchContent{padding:6px;gap:5px}.choices .switchActions{gap:5px;margin-top:2px}.choices .switchActions button{padding:6px 8px;min-width:0}}
+#otherSource{display:none;width:auto;min-width:0;padding:0 12px;border-radius:12px;font-size:16px}
+.app.htv-embed #otherSource{display:block}
+@media(max-width:480px){#otherSource{font-size:12px;padding:0 6px}}
 </style>
 </head>
 <body>
@@ -199,6 +202,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 <button class="iconBtn" id="exitFsBtn" title="Thoát toàn màn hình" aria-label="Thoát toàn màn hình">✕</button>
 <button class="iconBtn" id="recallFloat" title="Kênh vừa xem" aria-label="Kênh vừa xem" disabled>↶</button>
 <button class="iconBtn" id="reloadBtn" title="Kênh không có hình? Tải lại" aria-label="Tải lại kênh nhúng">↻</button>
+<button type="button" class="iconBtn" id="otherSource">Nguồn khác</button>
 <button class="iconBtn" id="muteBtn" title="Tắt tiếng" aria-label="Tắt tiếng">🔊</button>
 <button class="iconBtn" id="menuBtn" title="Danh sách kênh" aria-label="Mở danh sách kênh" aria-expanded="false">☰</button>
 </div>
@@ -236,15 +240,15 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 
 <script>
 /* ================================================================
-- NGUYÊN NHI - BẢN 3.9.0 / LG webOS Magic Remote Back
+- NGUYÊN NHI - BẢN 3.9.1 / LG webOS Magic Remote Back
 - Giữ nguyên danh sách kênh; vá kẹt phím khi kênh lỗi, tự nối lại luồng,
 - khôi phục khi quay lại ứng dụng, sửa kênh nhúng và Magic Remote.
 - ================================================================ */
     const channels = [
 
         { name: "HTV4", station: "https://htvc.com.vn/xem-kenh-htv-4-2528.html", type: "tv", url: "https://dethich.pw/htv4/index.m3u8", watch: "https://tv360.vn/tv/htv4?ch=9" },
-        { name: "HTV7", station: "https://htvc.com.vn/xem-kenh-htv7-hd-256.html", type: "tv", url: "https://dethich.pw/htv7/index.m3u8", watch: "https://tv360.vn/tv/htv7-hd?ch=193" },
-        { name: "HTV9", station: "https://htvc.com.vn/xem-kenh-htv9-hd-2667.html", type: "tv", url: "https://dethich.pw/htv9/index.m3u8", watch: "https://tv360.vn/tv/htv9-hd?ch=194" },
+        { name: "HTV7", frame: "https://hd1.xemtv.net/kenh/htv7.php", station: "https://htvc.com.vn/xem-kenh-htv7-hd-256.html", type: "tv", url: "https://dethich.pw/htv7/index.m3u8", watch: "https://tv360.vn/tv/htv7-hd?ch=193" },
+        { name: "HTV9", frame: "https://hd1.xemtv.net/kenh/htv9.php", station: "https://htvc.com.vn/xem-kenh-htv9-hd-2667.html", type: "tv", url: "https://dethich.pw/htv9/index.m3u8", watch: "https://tv360.vn/tv/htv9-hd?ch=194" },
         { name: "SCTV2", url: "https://freem3u.xyz/api/live/play.m3u8?vid=201", type: "tv" },
         { name: "SCTV4", url: "https://vtvgolive-sctvdrm.vtvdigital.vn/zbhZdlxRAlmWWLLO5g6THg/1786005011/manifest/sctv4/playlist_720p.m3u8", type: "tv" },
         { name: "SCTV6", url: "https://hd1.xemtv.net/kenh/sctv6.php", type: "iframe" },
@@ -776,6 +780,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         try{video.load()}catch(_){}
       }
       iframeEl.onload=null;iframeEl.onerror=null;
+      app.classList.remove('htv-embed');
       iframeEl.style.pointerEvents='';
       if(!preserveIframe){
         iframeEl.style.display='none';
@@ -1017,6 +1022,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       video.style.display='none';
       iframeEl.style.display='block';
       app.classList.add('iframe-active');
+      app.classList.toggle('htv-embed',!!ctx.channel.frame);
       iframeEl.style.pointerEvents='';
       iframeNavigated=false;
       iframeEl.onload=()=>{
@@ -1028,13 +1034,17 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
           if(!isCurrent(ctx,phase)||switchSeq!==iframeSwitchSeq)return;
           markPlaying(ctx,phase,true);
           if(isWebOS&&!iframeAudioOpen&&document.activeElement===iframeEl)focusPlayer();
-          if(isWebOS){
+          if(ctx.channel.frame){
+            showQuickControls();
+            setStatus(isWebOS?'Nhấn ↑ rồi chọn loa để bật tiếng. Chọn “Nguồn khác” nếu không có hình.':'Bật tiếng trong khung phát. Nếu không có hình, chọn “Nguồn khác”.',false,5500);
+          }else if(isWebOS){
             setStatus('Không có hình: nhấn ↑ rồi chọn ↻. Không có tiếng: nhấn ↑ rồi chọn nút loa.',false,6500);
           }
         },CONFIG.iframeRevealDelayMs);
       };
       iframeEl.onerror=()=>{
         if(switchSeq===iframeSwitchSeq&&iframeNavigated&&isCurrent(ctx,phase)){
+          if(ctx.channel.frame)return handleStreamFailure(ctx,phase,'Lỗi tải khung HTV');
           showFatal('Không tải được trang phát nhúng. Hãy thử lại hoặc chọn kênh khác.');
         }
       };
@@ -1043,7 +1053,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       iframeNavigated=true;
       updateMuteUI();updatePlayBtnUI();
       armStartTimeout(ctx,phase,CONFIG.iframeStartTimeoutMs,'Không nhận được phản hồi từ nguồn nhúng');
-      if(isWebOS)focusPlayer();
+      if(isWebOS&&!overlayOpen())focusPlayer();
     }
     async function startCurl(ctx,ignoreCache=false){
       if(!isCurrent(ctx))return;
@@ -1080,6 +1090,9 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       if(playbackMode==='hls'&&!ctx.nativeTried&&canNative()){
         showCover('Đang khôi phục '+ctx.channel.name,'Thử phát trực tiếp…');
         return startNative(ctx,ctx.playUrl);
+      }
+      if(ctx.channel.frame&&playbackMode==='iframe'){
+        return requestChannel(currentIndex,{remember:false,force:true,rescan:true});
       }
       if(ctx.channel.station)return nextHtv(ctx,reason);
       if(ctx.channel.type==='curl_hls'){
@@ -1190,7 +1203,8 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       loadToken++;
       abortPendingFetch();
       // Khi iframe -> iframe, không đưa nguồn về about:blank trước khi đặt URL mới.
-      const preserveIframe=navigator.onLine!==false&&(playbackMode==='iframe'||isIframeActive())&&channels[index].type==='iframe';
+      const frame=channels[index].frame&&!options.rescan;
+      const preserveIframe=navigator.onLine!==false&&(playbackMode==='iframe'||isIframeActive())&&(channels[index].type==='iframe'||frame);
       stopCurrentPlayer({preserveIframe});
       const baseIndex=pendingOrigin!==null?pendingOrigin:currentIndex;
       if(remember&&index!==baseIndex)previousIndex=baseIndex;
@@ -1219,6 +1233,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         showCover('Đang chờ kết nối mạng',ctx.channel.name+' sẽ tự mở khi có mạng trở lại.');
         return;
       }
+      if(frame)return startIframe(ctx,ctx.channel.frame);
       if(ctx.channel.station)return scanHtv(ctx,options.rescan);
       if(ctx.channel.type==='iframe')startIframe(ctx,ctx.channel.url);
       else if(ctx.channel.type==='curl_hls')startCurl(ctx);
@@ -1482,6 +1497,10 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     $('#recallBtn').onclick=$('#recallFloat').onclick=recall;
     $('#switchRetry').onclick=()=>requestChannel(currentIndex,{remember:false,force:true,rescan:true});
     $('#switchBack').onclick=recall;
+    $('#otherSource').onclick=()=>{
+      if(isIframeActive()&&channels[currentIndex].frame)
+        requestChannel(currentIndex,{remember:false,force:true,rescan:true});
+    };
     $('#reloadBtn').onclick=()=>requestChannel(currentIndex,{remember:false,force:true});
     // Con lăn Magic Remote / chuột: cuộn ngang dải kênh.
     menu.addEventListener('wheel',e=>{
@@ -1813,7 +1832,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       if(document.activeElement===document.body)focusPlayer();
     },300);
     scheduleQuickControlsHide();
-    console.info('[TV] webOS optimized v3.9.0 ready, device:',isWebOS?'webOS':'Browser');
+    console.info('[TV] webOS optimized v3.9.1 ready, device:',isWebOS?'webOS':'Browser');
 </script>
 </body>
 </html>
