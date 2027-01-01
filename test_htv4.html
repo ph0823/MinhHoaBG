@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>HTV4 · Thử nghiệm TV360</title>
+<title>HTV4 · Thử nghiệm HTVC và TV360</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#080f1d;color:#f6f9ff;font:18px/1.4 Arial,sans-serif;font:clamp(15px,1.25vw,26px)/1.4 Arial,sans-serif;display:flex;flex-direction:column;height:100vh}
 header,footer,nav{display:flex;align-items:center;flex-wrap:wrap}
@@ -23,7 +23,7 @@ body.wide main{position:fixed;top:0;left:0;width:100%;height:100%;z-index:3}
 </style>
 </head>
 <body>
-<header><strong><span>HTV4</span> Thử nhúng TV360</strong><small id="status" role="status"></small></header>
+<header><strong><span>HTV4</span> Thử nhúng <b id="provider"></b></strong><small id="status" role="status"></small></header>
 <main><div id="shield"></div></main>
 <button id="leave">Thu nhỏ · Back</button>
 <footer>
@@ -32,15 +32,22 @@ body.wide main{position:fixed;top:0;left:0;width:100%;height:100%;z-index:3}
 <button id="free">Tương tác 15 giây</button>
 <button id="retry">Tải lại</button>
 <button id="direct">Mở TV360 ↗</button>
+<button id="change"></button>
 <button id="home">Về Tivi Nguyên Nhi</button>
 </nav>
 <p>← → chọn · OK xác nhận · Back thu nhỏ hoặc trở về. Dùng con trỏ trong chế độ tương tác để bật tiếng hay bấm phát.</p>
-<small id="key">Nếu khung trống hoặc báo lỗi, chọn Mở TV360 để đối chiếu.</small>
+<small id="key">Nếu khung trống hoặc báo lỗi, chọn nút mở trực tiếp để đối chiếu.</small>
 </footer>
 <script>
 (function(){
 'use strict';
-var url='https://tv360.vn/tv/htv4?ch=9';
+var htvc=new URLSearchParams(location.search).get('source')==='htvc';
+var provider=htvc?'HTVC':'TV360';
+var url=htvc?'https://htvc.com.vn/xem-kenh-htv-4-2528.html':'https://tv360.vn/tv/htv4?ch=9';
+el('provider').textContent=provider;
+el('direct').textContent='Mở '+provider+' ↗';
+el('change').textContent='Thử '+(htvc?'TV360':'HTVC');
+el('change').onclick=function(){location.replace('?source='+(htvc?'tv360':'htvc'))};
 function el(id){return document.getElementById(id)}
 var body=document.body, buttons=document.querySelectorAll('nav button'), frame, timer, watch, wide=false, free=false;
 function focusAt(i){buttons[(i+buttons.length)%buttons.length].focus()}
@@ -56,16 +63,16 @@ function load(){
   clearTimeout(watch);
   if(frame)frame.remove();
   frame=document.createElement('iframe');
-  frame.title='HTV4 trên TV360';
+  frame.title='HTV4 trên '+provider;
   frame.tabIndex=-1;
   frame.allow='autoplay; fullscreen; encrypted-media';
   frame.allowFullscreen=true;
-  el('status').textContent='Đang mở khung TV360…';
+  el('status').textContent='Đang mở khung '+provider+'…';
   watch=setTimeout(function(){el('status').textContent='Chờ quá 12 giây · Kiểm tra hình và tiếng'},12000);
   frame.onload=function(){
     if(this!==frame)return;
     clearTimeout(watch);
-    el('status').textContent='Khung đã phản hồi · Hãy kiểm tra hình và tiếng';
+    el('status').textContent='Hãy kiểm tra hình và tiếng trong khung';
     if(!free)focusAt(0);
   };
   frame.src=url;
