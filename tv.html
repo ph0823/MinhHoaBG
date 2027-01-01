@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090b0f">
-<title>TIVI NGUYÊN NHI — LG webOS / Mobile V3.9.3</title>
+<title>TIVI NGUYÊN NHI — LG webOS / Mobile V3.9.4</title>
 
 <style>
 :root{--accent:#ef4444;--focus:#facc15;--bg:#090b0f;--panel:rgba(12,15,21,.94);--text:#fff;--muted:#aab2c0;--safe:clamp(10px,2vw,24px);--bar-h:clamp(80px,17vw,190px)}
@@ -242,14 +242,14 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 
 <script>
 /* ================================================================
-- NGUYÊN NHI - BẢN 3.9.3 / LG webOS Magic Remote Back
+- NGUYÊN NHI - BẢN 3.9.4 / LG webOS Magic Remote Back
 - Giữ nguyên danh sách kênh; vá kẹt phím khi kênh lỗi, tự nối lại luồng,
 - khôi phục khi quay lại ứng dụng, sửa kênh nhúng và Magic Remote.
 - ================================================================ */
     const htv4Page='https://htvc.com.vn/xem-kenh-htv-4-2528.html';
     const channels = [
 
-        { name: "HTV4", frame: htv4Page, station: htv4Page, fitHtvc: true, alt: { name: "Tvivu", url: "https://tvivu.com/embed/htv4" }, type: "tv", url: "https://dethich.pw/htv4/index.m3u8", watch: "https://tv360.vn/tv/htv4?ch=9" },
+        { name: "HTV4", primary: "https://freem3u.xyz/api/live/play.m3u8?vid=9", frame: htv4Page, station: htv4Page, fitHtvc: true, alt: { name: "Tvivu", url: "https://tvivu.com/embed/htv4" }, type: "tv", url: "https://dethich.pw/htv4/index.m3u8", watch: "https://tv360.vn/tv/htv4?ch=9" },
         { name: "HTV7", frame: "https://hd1.xemtv.net/kenh/htv7.php", station: "https://htvc.com.vn/xem-kenh-htv7-hd-256.html", type: "tv", url: "https://dethich.pw/htv7/index.m3u8", watch: "https://tv360.vn/tv/htv7-hd?ch=193" },
         { name: "HTV9", frame: "https://hd1.xemtv.net/kenh/htv9.php", station: "https://htvc.com.vn/xem-kenh-htv9-hd-2667.html", type: "tv", url: "https://dethich.pw/htv9/index.m3u8", watch: "https://tv360.vn/tv/htv9-hd?ch=194" },
         { name: "SCTV2", url: "https://freem3u.xyz/api/live/play.m3u8?vid=201", type: "tv" },
@@ -1124,6 +1124,20 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       },delay);
       return true;
     }
+    // Dùng địa chỉ danh mục, không lưu URL phiên sau khi chuyển hướng.
+    function fallbackHtvc(ctx){
+      if(!isCurrent(ctx)||!ctx.primary||suspended||userPaused)return;
+      requestChannel(currentIndex,{remember:false,force:true,htvc:true,skipCapture:true});
+    }
+    function startPrimary(ctx){
+      app.classList.add('htv-embed');
+      $('#otherSource').textContent='Xem HTVC';
+      // Giới hạn tổng thời gian mở, kể cả khi đổi bộ phát native / HLS.js.
+      directTimer=setTimeout(()=>{
+        if(playbackState==='loading')fallbackHtvc(ctx);
+      },8500);
+      startVideo(ctx,ctx.channel.primary);
+    }
     function handleStreamFailure(ctx,phase,reason){
       if(!isCurrent(ctx,phase))return;
       clearTimeout(startTimer);
@@ -1136,6 +1150,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         showCover('Đang khôi phục '+ctx.channel.name,'Thử phát trực tiếp…');
         return startNative(ctx,ctx.playUrl);
       }
+      if(ctx.primary)return fallbackHtvc(ctx);
       if(ctx.channel.frame&&playbackMode==='iframe'){
         return requestChannel(currentIndex,{remember:false,force:true,rescan:true});
       }
@@ -1250,7 +1265,8 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       // Khi iframe -> iframe, không đưa nguồn về about:blank trước khi đặt URL mới.
       if(index!==altIndex||options.rescan)altIndex=null;
       const useAlt=altIndex!==null;
-      const frame=!options.rescan&&(useAlt?channels[index].alt.url:channels[index].frame);
+      const primary=!!channels[index].primary&&!options.htvc&&!options.rescan&&!useAlt;
+      const frame=!primary&&!options.rescan&&(useAlt?channels[index].alt.url:channels[index].frame);
       const preserveIframe=navigator.onLine!==false&&(playbackMode==='iframe'||isIframeActive())&&(channels[index].type==='iframe'||frame);
       stopCurrentPlayer({preserveIframe});
       const baseIndex=pendingOrigin!==null?pendingOrigin:currentIndex;
@@ -1272,7 +1288,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         token:loadToken,channel:channels[index],phase:0,
         hlsTried:false,nativeTried:false,iframeTried:false,
         usedCache:false,cacheRefreshTried:false,networkRetries:0,mediaRetries:0,
-        stallRecoveries:0,stableSince:0,playUrl:'',auto,useAlt
+        stallRecoveries:0,stableSince:0,playUrl:'',auto,useAlt,primary
       };
       activeLoad=ctx;
       if(navigator.onLine===false){
@@ -1280,6 +1296,8 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         showCover('Đang chờ kết nối mạng',ctx.channel.name+' sẽ tự mở khi có mạng trở lại.');
         return;
       }
+      $('#otherSource').textContent='Nguồn khác';
+      if(primary)return startPrimary(ctx);
       if(frame)return startIframe(ctx,frame);
       if(ctx.channel.station)return scanHtv(ctx,options.rescan);
       if(ctx.channel.type==='iframe')startIframe(ctx,ctx.channel.url);
@@ -1544,10 +1562,14 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     $('#recallBtn').onclick=$('#recallFloat').onclick=recall;
     $('#switchRetry').onclick=()=>{
       altIndex=null;
-      requestChannel(currentIndex,{remember:false,force:true,rescan:!channels[currentIndex].fitHtvc});
+      requestChannel(currentIndex,{remember:false,force:true,htvc:true,rescan:!channels[currentIndex].fitHtvc});
     };
     $('#switchBack').onclick=recall;
     $('#otherSource').onclick=()=>{
+      if(activeLoad&&activeLoad.primary){
+        if(app.classList.contains('menu-open'))setMenu(false);
+        return requestChannel(currentIndex,{remember:false,force:true,htvc:true});
+      }
       if(isIframeActive()&&channels[currentIndex].fitHtvc){
         if(app.classList.contains('menu-open'))setMenu(false);
         if(activeLoad)activeLoad.phase++;
@@ -1561,7 +1583,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       if(isIframeActive()&&channels[currentIndex].frame)
         requestChannel(currentIndex,{remember:false,force:true,rescan:true});
     };
-    $('#reloadBtn').onclick=()=>requestChannel(currentIndex,{remember:false,force:true});
+    $('#reloadBtn').onclick=()=>requestChannel(currentIndex,{remember:false,force:true,htvc:true});
     // Con lăn Magic Remote / chuột: cuộn ngang dải kênh.
     menu.addEventListener('wheel',e=>{
       if(playlist.scrollWidth<=playlist.clientWidth+1||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
@@ -1892,7 +1914,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       if(document.activeElement===document.body)focusPlayer();
     },300);
     scheduleQuickControlsHide();
-    console.info('[TV] webOS optimized v3.9.3 ready, device:',isWebOS?'webOS':'Browser');
+    console.info('[TV] webOS optimized v3.9.4 ready, device:',isWebOS?'webOS':'Browser');
 </script>
 </body>
 </html>
