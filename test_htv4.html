@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HTV4 · Thử nghiệm TV360</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080f1d;color:#f6f9ff;font:18px/1.4 Arial,sans-serif;font:clamp(15px,1.25vw,26px)/1.4 Arial,sans-serif;display:flex;flex-direction:column;height:100vh}
+header,footer,nav{display:flex;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding:.7em 2vw}
+strong{font-size:1.3em}span{color:#60e5ce;margin-right:.7em}small{color:#b3c1d9;font-size:.9em}
+main{position:relative;flex:1;min-height:180px;background:black}
+iframe,#shield{position:absolute;width:100%;height:100%;border:none;inset:0;left:0;top:0}
+iframe{pointer-events:none}body.free iframe{pointer-events:auto}.free #shield{display:none}
+button{font:inherit;color:white;background:#1a2a41;border:2px solid transparent;border-radius:.6em;margin:.2em .35em .2em 0;padding:.55em .9em;cursor:pointer}
+button:focus,button:hover{outline:none;background:#70ebd3;color:#061427;border-color:white}
+footer{display:block}p{margin:.3em 0;color:#c5d4e8}
+body.wide main{position:fixed;top:0;left:0;width:100%;height:100%;z-index:3}
+#leave{display:none;position:fixed;right:2vw;top:1vh;z-index:4;background:#10223dda;color:white}
+.wide #leave{display:block}
+@media(max-width:680px){body{font-size:14px}button{padding:.4em .6em}}
+</style>
+</head>
+<body>
+<header><strong><span>HTV4</span> Thử nhúng TV360</strong><small id="status" role="status"></small></header>
+<main><div id="shield"></div></main>
+<button id="leave">Thu nhỏ · Back</button>
+<footer>
+<nav aria-label="Điều khiển">
+<button id="wide">Toàn màn hình</button>
+<button id="free">Tương tác 15 giây</button>
+<button id="retry">Tải lại</button>
+<button id="direct">Mở TV360 ↗</button>
+<button id="home">Về Tivi Nguyên Nhi</button>
+</nav>
+<p>← → chọn · OK xác nhận · Back thu nhỏ hoặc trở về. Dùng con trỏ trong chế độ tương tác để bật tiếng hay bấm phát.</p>
+<small id="key">Nếu khung trống hoặc báo lỗi, chọn Mở TV360 để đối chiếu.</small>
+</footer>
+<script>
+(function(){
+'use strict';
+var url='https://tv360.vn/tv/htv4?ch=9';
+function el(id){return document.getElementById(id)}
+var body=document.body, buttons=document.querySelectorAll('nav button'), frame, timer, watch, wide=false, free=false;
+function focusAt(i){buttons[(i+buttons.length)%buttons.length].focus()}
+function lock(){
+  clearInterval(timer);
+  free=false;
+  body.classList.remove('free');
+  el('free').textContent='Tương tác 15 giây';
+  focusAt(0);
+}
+function load(){
+  lock();
+  clearTimeout(watch);
+  if(frame)frame.remove();
+  frame=document.createElement('iframe');
+  frame.title='HTV4 trên TV360';
+  frame.tabIndex=-1;
+  frame.allow='autoplay; fullscreen; encrypted-media';
+  frame.allowFullscreen=true;
+  el('status').textContent='Đang mở khung TV360…';
+  watch=setTimeout(function(){el('status').textContent='Chờ quá 12 giây · Kiểm tra hình và tiếng'},12000);
+  frame.onload=function(){
+    if(this!==frame)return;
+    clearTimeout(watch);
+    el('status').textContent='Khung đã phản hồi · Hãy kiểm tra hình và tiếng';
+    if(!free)focusAt(0);
+  };
+  frame.src=url;
+  el('shield').parentNode.insertBefore(frame,el('shield'));
+}
+function toggle(){
+  lock();
+  wide=!wide;
+  body.classList.toggle('wide',wide);
+  if(wide){
+    el('leave').focus();
+    var enter=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;
+    if(enter)try{var p=enter.call(document.documentElement);if(p&&p.catch)p.catch(function(){})}catch(e){}
+  }else if(document.fullscreenElement||document.webkitFullscreenElement){
+    (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  }
+}
+function sync(){
+  if(wide&&!document.fullscreenElement&&!document.webkitFullscreenElement)toggle();
+}
+document.addEventListener('fullscreenchange',sync);
+document.addEventListener('webkitfullscreenchange',sync);
+el('leave').onclick=el('wide').onclick=toggle;
+el('shield').onclick=function(){if(wide)toggle();else focusAt(1)};
+el('free').onclick=function(){
+  if(free)return lock();
+  free=true;
+  body.classList.add('free');
+  var end=Date.now()+15000;
+  function tick(){
+    var n=Math.ceil((end-Date.now())/1000);
+    if(n<=0)lock();else el('free').textContent='Xong ('+n+' s)';
+  }
+  tick();timer=setInterval(tick,250);
+};
+el('retry').onclick=load;
+el('direct').onclick=function(){location.assign(url)};
+el('home').onclick=function(){location.assign('./tv.html')};
+function back(){
+  if(free)lock();
+  else if(wide)toggle();
+  else history.back();
+}
+window.addEventListener('keydown',function(e){
+  var k=e.keyCode,i=Array.prototype.indexOf.call(buttons,document.activeElement);
+  el('key').textContent='Phím vừa nhận · '+(e.key||'')+' ('+k+')';
+  if([37,38,39,40,13,461,8,27,10009].indexOf(k)<0&&e.key!=='BrowserBack'&&e.key!=='GoBack')return;
+  e.preventDefault();
+  if(e.repeat)return;
+  if(k===13){if(wide)toggle();else buttons[Math.max(0,i)].click()}
+  else if(k>=37&&k<=40){if(!wide)focusAt(i+(k===37||k===38?-1:1))}
+  else back();
+},true);
+window.addEventListener('pageshow',function(e){if(e.persisted)load()});
+load();
+})();
+</script>
+</body></html>
