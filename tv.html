@@ -193,6 +193,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     <div id="switchActions" class="switchActions" hidden>
       <button type="button" id="switchWatch" hidden disabled>Mở TV360</button>
       <button type="button" id="switchHTV" hidden disabled>Trang HTV</button>
+      <button type="button" id="switchAlt" hidden disabled>Nguồn phụ</button>
       <button type="button" id="switchRetry">Thử lại</button>
       <button type="button" id="switchBack">Kênh trước</button>
     </div>
@@ -248,7 +249,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     const htv4Page='https://htvc.com.vn/xem-kenh-htv-4-2528.html';
     const channels = [
 
-        { name: "HTV4", frame: htv4Page, station: htv4Page, fitHtvc: true, type: "tv", url: "https://dethich.pw/htv4/index.m3u8", watch: "https://tv360.vn/tv/htv4?ch=9" },
+        { name: "HTV4", frame: htv4Page, station: htv4Page, fitHtvc: true, alt: { name: "Tvivu", url: "https://tvivu.com/embed/htv4" }, type: "tv", url: "https://dethich.pw/htv4/index.m3u8", watch: "https://tv360.vn/tv/htv4?ch=9" },
         { name: "HTV7", frame: "https://hd1.xemtv.net/kenh/htv7.php", station: "https://htvc.com.vn/xem-kenh-htv7-hd-256.html", type: "tv", url: "https://dethich.pw/htv7/index.m3u8", watch: "https://tv360.vn/tv/htv7-hd?ch=193" },
         { name: "HTV9", frame: "https://hd1.xemtv.net/kenh/htv9.php", station: "https://htvc.com.vn/xem-kenh-htv9-hd-2667.html", type: "tv", url: "https://dethich.pw/htv9/index.m3u8", watch: "https://tv360.vn/tv/htv9-hd?ch=194" },
         { name: "SCTV2", url: "https://freem3u.xyz/api/live/play.m3u8?vid=201", type: "tv" },
@@ -355,7 +356,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     iframeEl.id='tvIframe';
     iframeEl.title='Nguồn truyền hình nhúng';
     iframeEl.style.cssText='position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;border:0;z-index:1;display:none;background:#000;';
-    iframeEl.setAttribute('allow','autoplay; fullscreen; encrypted-media');
+    iframeEl.setAttribute('allow','autoplay; fullscreen; encrypted-media; picture-in-picture');
     iframeEl.allowFullscreen=true;
     video.parentNode.insertBefore(iframeEl,video);
     // HTVC desktop: video 960 × 540, cách đầu trang 85 px, căn giữa.
@@ -498,6 +499,8 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     }
     const watchButton=$('#switchWatch');
     const stationButton=$('#switchHTV');
+    const altButton=$('#switchAlt');
+    let altIndex=null; // kênh đang được chọn phát bằng nguồn nhúng phụ
     let directTimer=null;
     // Chỉ điều hướng sau thao tác của người xem. Nhớ kênh khi quay lại từ nhà cung cấp.
     function openProvider(url){
@@ -507,6 +510,11 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       location.assign(url);
     }
     stationButton.onclick=()=>openProvider(channels[currentIndex].station);
+    altButton.onclick=()=>{
+      if(!channels[currentIndex].alt||overlayOpen()||coverActions.hidden)return;
+      altIndex=currentIndex;
+      requestChannel(currentIndex,{remember:false,force:true});
+    };
     watchButton.onclick=()=>{
       const ch=channels[currentIndex];
       openProvider(ch.watch);
@@ -520,6 +528,8 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       cover.classList.toggle('choices',!!ch.watch&&failed);
       stationButton.hidden=stationButton.disabled=watchButton.hidden=watchButton.disabled=!ch.watch;
       stationButton.textContent='HTVC · '+ch.name;
+      altButton.hidden=altButton.disabled=!ch.alt;
+      if(ch.alt)altButton.textContent='Xem qua '+ch.alt.name;
       $('#switchRetry').textContent=ch.fitHtvc?'Tải lại HTVC':ch.station?'Dò lại nguồn':'Thử lại';
       watchButton.textContent='Mở '+ch.name+' trên TV360';
       coverActions.hidden=!failed;
@@ -1052,7 +1062,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       iframeEl.style.display='block';
       app.classList.add('iframe-active');
       app.classList.toggle('htv-embed',!!ctx.channel.frame);
-      if(ctx.channel.fitHtvc){
+      if(ctx.channel.fitHtvc&&!ctx.useAlt){
         app.classList.add('htvc-player');
         iframeEl.setAttribute('scrolling','no');
         resetFrameScroll();
@@ -1238,7 +1248,9 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       loadToken++;
       abortPendingFetch();
       // Khi iframe -> iframe, không đưa nguồn về about:blank trước khi đặt URL mới.
-      const frame=channels[index].frame&&!options.rescan;
+      if(index!==altIndex||options.rescan)altIndex=null;
+      const useAlt=altIndex!==null;
+      const frame=!options.rescan&&(useAlt?channels[index].alt.url:channels[index].frame);
       const preserveIframe=navigator.onLine!==false&&(playbackMode==='iframe'||isIframeActive())&&(channels[index].type==='iframe'||frame);
       stopCurrentPlayer({preserveIframe});
       const baseIndex=pendingOrigin!==null?pendingOrigin:currentIndex;
@@ -1260,7 +1272,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         token:loadToken,channel:channels[index],phase:0,
         hlsTried:false,nativeTried:false,iframeTried:false,
         usedCache:false,cacheRefreshTried:false,networkRetries:0,mediaRetries:0,
-        stallRecoveries:0,stableSince:0,playUrl:'',auto
+        stallRecoveries:0,stableSince:0,playUrl:'',auto,useAlt
       };
       activeLoad=ctx;
       if(navigator.onLine===false){
@@ -1268,7 +1280,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         showCover('Đang chờ kết nối mạng',ctx.channel.name+' sẽ tự mở khi có mạng trở lại.');
         return;
       }
-      if(frame)return startIframe(ctx,ctx.channel.frame);
+      if(frame)return startIframe(ctx,frame);
       if(ctx.channel.station)return scanHtv(ctx,options.rescan);
       if(ctx.channel.type==='iframe')startIframe(ctx,ctx.channel.url);
       else if(ctx.channel.type==='curl_hls')startCurl(ctx);
@@ -1530,7 +1542,10 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     $('#menuBtn').onclick=()=>setMenu(!app.classList.contains('menu-open'),true);
     $('#mobileMenu').onclick=()=>setMenu(!app.classList.contains('menu-open'),true);
     $('#recallBtn').onclick=$('#recallFloat').onclick=recall;
-    $('#switchRetry').onclick=()=>requestChannel(currentIndex,{remember:false,force:true,rescan:!channels[currentIndex].fitHtvc});
+    $('#switchRetry').onclick=()=>{
+      altIndex=null;
+      requestChannel(currentIndex,{remember:false,force:true,rescan:!channels[currentIndex].fitHtvc});
+    };
     $('#switchBack').onclick=recall;
     $('#otherSource').onclick=()=>{
       if(isIframeActive()&&channels[currentIndex].fitHtvc){
