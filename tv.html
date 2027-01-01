@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090b0f">
-<title>TIVI NGUYÊN NHI — LG webOS / Mobile V3.8</title>
+<title>TIVI NGUYÊN NHI — LG webOS / Mobile V3.8.1</title>
 
 <style>
 :root{--accent:#ef4444;--focus:#facc15;--bg:#090b0f;--panel:rgba(12,15,21,.94);--text:#fff;--muted:#aab2c0;--safe:clamp(10px,2vw,24px);--bar-h:clamp(80px,17vw,190px)}
@@ -165,6 +165,10 @@ body.tv-mode .switchContent small{font-size:21px}
 body.tv-mode .switchSpinner{width:54px;height:54px}
 @media (max-width:767px){.switchContent{gap:7px;padding:12px}.switchContent strong{font-size:15px}.switchContent small{font-size:11px}.switchSpinner{width:25px;height:25px;border-width:3px}.switchActions button{font-size:12px;min-width:82px;padding:7px 9px}}
 @media (prefers-reduced-motion:reduce){.switchCover{transition:none}}
+#tv360Btn{width:auto;padding:0 13px;font-size:16px;border-radius:12px}
+#tv360Btn[hidden]{display:none!important}
+body.tv-mode .app.htv-frame #tvIframe{pointer-events:auto}
+@media(max-width:480px){#tv360Btn{padding:0 7px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -194,6 +198,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 <button class="iconBtn" id="exitFsBtn" title="Thoát toàn màn hình" aria-label="Thoát toàn màn hình">✕</button>
 <button class="iconBtn" id="recallFloat" title="Kênh vừa xem" aria-label="Kênh vừa xem" disabled>↶</button>
 <button class="iconBtn" id="reloadBtn" title="Kênh không có hình? Tải lại" aria-label="Tải lại kênh nhúng">↻</button>
+<button type="button" class="iconBtn" id="tv360Btn" hidden>TV360</button>
 <button class="iconBtn" id="muteBtn" title="Tắt tiếng" aria-label="Tắt tiếng">🔊</button>
 <button class="iconBtn" id="menuBtn" title="Danh sách kênh" aria-label="Mở danh sách kênh" aria-expanded="false">☰</button>
 </div>
@@ -231,15 +236,15 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
 
 <script>
 /* ================================================================
-- NGUYÊN NHI - BẢN 3.8 / LG webOS Magic Remote Back
+- NGUYÊN NHI - BẢN 3.8.1 / LG webOS Magic Remote Back
 - Giữ nguyên danh sách kênh; vá kẹt phím khi kênh lỗi, tự nối lại luồng,
 - khôi phục khi quay lại ứng dụng, sửa kênh nhúng và Magic Remote.
 - ================================================================ */
     const channels = [
 
-        { name: "HTV4", type: "tv", url: "https://dethich.pw/htv4/index.m3u8", watch: "https://tv360.vn/tv/htv4?ch=9" },
-        { name: "HTV7", type: "tv", url: "https://dethich.pw/htv7/index.m3u8", watch: "https://tv360.vn/tv/htv7-hd?ch=193" },
-        { name: "HTV9", type: "tv", url: "https://dethich.pw/htv9/index.m3u8", watch: "https://tv360.vn/tv/htv9-hd?ch=194" },
+        { name: "HTV4", embed: "https://htvc.com.vn/iframe?content_id=2528&w=686&h=376", type: "tv", url: "https://dethich.pw/htv4/index.m3u8", watch: "https://tv360.vn/tv/htv4?ch=9" },
+        { name: "HTV7", embed: "https://htvc.com.vn/iframe?content_id=256&w=686&h=376", type: "tv", url: "https://dethich.pw/htv7/index.m3u8", watch: "https://tv360.vn/tv/htv7-hd?ch=193" },
+        { name: "HTV9", embed: "https://htvm.htv.com.vn/vcc/htv9hd", type: "tv", url: "https://dethich.pw/htv9/index.m3u8", watch: "https://tv360.vn/tv/htv9-hd?ch=194" },
         { name: "SCTV2", url: "https://freem3u.xyz/api/live/play.m3u8?vid=201", type: "tv" },
         { name: "SCTV4", url: "https://vtvgolive-sctvdrm.vtvdigital.vn/zbhZdlxRAlmWWLLO5g6THg/1786005011/manifest/sctv4/playlist_720p.m3u8", type: "tv" },
         { name: "SCTV6", url: "https://hd1.xemtv.net/kenh/sctv6.php", type: "iframe" },
@@ -455,9 +460,12 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     }
     let watchTimer;
     const watchButton=$('#switchWatch');
-    watchButton.onclick=()=>{
+    const tv360Btn=$('#tv360Btn');
+    const preferEmbed=new Set();
+    let htvTimer=null;
+    watchButton.onclick=tv360Btn.onclick=()=>{
       const ch=channels[currentIndex];
-      if(ch.watch)location.assign(ch.watch);
+      if(ch.watch&&!overlayOpen())location.assign(ch.watch);
     };
     function showCover(title,detail='',failed=false){
       clearTimeout(coverClearTimer);
@@ -758,7 +766,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       iframeEl.style.pointerEvents='';
       if(!preserveIframe){
         iframeEl.style.display='none';
-        app.classList.remove('iframe-active');
+        app.classList.remove('iframe-active','htv-frame');
         if(iframeNavigatedBeforeStop)navigateIframe('about:blank');
       }
       video.style.display=preserveIframe?'none':'block';
@@ -796,6 +804,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
     function markPlaying(ctx,phase,iframe=false){
       if(!isCurrent(ctx,phase))return;
       playbackState='playing';
+      clearTimeout(htvTimer);
       clearTimeout(startTimer);clearStallTimers();clearTimeout(playbackProbeTimer);
       if(!ctx.startedOnce){ctx.stallRecoveries=0;ctx.startedOnce=true;}
       ctx.stableSince=Date.now();
@@ -990,6 +999,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       video.style.display='none';
       iframeEl.style.display='block';
       app.classList.add('iframe-active');
+      app.classList.toggle('htv-frame',!!ctx.channel.embed);
       iframeEl.style.pointerEvents='';
       iframeNavigated=false;
       iframeEl.onload=()=>{
@@ -1000,8 +1010,11 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
         iframeRevealTimer=setTimeout(()=>{
           if(!isCurrent(ctx,phase)||switchSeq!==iframeSwitchSeq)return;
           markPlaying(ctx,phase,true);
-          if(isWebOS&&!iframeAudioOpen&&document.activeElement===iframeEl)focusPlayer();
-          if(isWebOS){
+          if(isWebOS&&!overlayOpen()&&document.activeElement===iframeEl)focusPlayer();
+          if(ctx.channel.embed){
+            showQuickControls();
+            setStatus(isWebOS?'Dùng con trỏ nhấn ▶ trong khung nếu cần. Nhấn ↑ rồi ← để chọn TV360.':'Nhấn ▶ trong khung nếu cần, hoặc chọn TV360.',false,6000);
+          }else if(isWebOS){
             setStatus('Không có hình: nhấn ↑ rồi chọn ↻. Không có tiếng: nhấn ↑ rồi chọn nút loa.',false,6500);
           }
         },CONFIG.iframeRevealDelayMs);
@@ -1016,7 +1029,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       iframeNavigated=true;
       updateMuteUI();updatePlayBtnUI();
       armStartTimeout(ctx,phase,CONFIG.iframeStartTimeoutMs,'Không nhận được phản hồi từ nguồn nhúng');
-      if(isWebOS)focusPlayer();
+      if(isWebOS&&!overlayOpen())focusPlayer();
     }
     async function startCurl(ctx,ignoreCache=false){
       if(!isCurrent(ctx))return;
@@ -1042,10 +1055,21 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       },delay);
       return true;
     }
+    // Thử nguồn trực tiếp một lần cho mỗi kênh. Nếu lỗi, ưu tiên khung của đài đến khi tải lại trang.
+    function useHtvFrame(ctx){
+      if(!isCurrent(ctx)||ctx.iframeTried||!ctx.channel.embed||suspended)return;
+      clearTimeout(htvTimer);
+      preferEmbed.add(ctx.channel.name);
+      startIframe(ctx,ctx.channel.embed);
+    }
     function handleStreamFailure(ctx,phase,reason){
       if(!isCurrent(ctx,phase))return;
       clearTimeout(startTimer);
       console.warn('[TV] '+ctx.channel.name+': '+reason);
+      if(ctx.channel.embed){
+        if(!ctx.iframeTried)return useHtvFrame(ctx);
+        return showFatal('Không tải được khung HTV. Chọn TV360 hoặc thử lại.');
+      }
       if(playbackMode==='native'&&!ctx.hlsTried&&/\.m3u8(?:[?#]|$)/i.test(ctx.playUrl||'')){
         showCover('Đang khôi phục '+ctx.channel.name,'Thử bộ giải mã thay thế…');
         return loadHlsPlayer(ctx,ctx.playUrl);
@@ -1075,18 +1099,21 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       index=(index+channels.length)%channels.length;
       const {remember=true,isInitial=false,force=false,skipCapture=false,auto=false}=options;
       if(pendingOrigin===null&&!force&&!isInitial&&index===currentIndex&&playbackState!=='error')return;
+      clearTimeout(htvTimer);
       if(remember)lastBackSource='';
       if(!auto)autoRetries=0;
       if(!skipCapture)captureFrame();
       loadToken++;
       abortPendingFetch();
       // Khi iframe -> iframe, không đưa nguồn về about:blank trước khi đặt URL mới.
-      const preserveIframe=navigator.onLine!==false&&(playbackMode==='iframe'||isIframeActive())&&channels[index].type==='iframe';
+      const useEmbed=channels[index].embed&&preferEmbed.has(channels[index].name);
+      const preserveIframe=navigator.onLine!==false&&(playbackMode==='iframe'||isIframeActive())&&(channels[index].type==='iframe'||useEmbed);
       stopCurrentPlayer({preserveIframe});
       const baseIndex=pendingOrigin!==null?pendingOrigin:currentIndex;
       if(remember&&index!==baseIndex)previousIndex=baseIndex;
       else if(previousIndex===index)previousIndex=currentIndex!==index?currentIndex:null;
       currentIndex=index;
+      tv360Btn.hidden=!channels[index].embed;
       userPaused=false;pausedAt=0;
       if(!isInitial&&!preserveIframe){
         video.muted=userMuted;
@@ -1108,6 +1135,16 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       if(navigator.onLine===false){
         ctx.waitingForNetwork=true;
         showCover('Đang chờ kết nối mạng',ctx.channel.name+' sẽ tự mở khi có mạng trở lại.');
+        return;
+      }
+      if(useEmbed)return useHtvFrame(ctx);
+      if(ctx.channel.embed){
+        startVideo(ctx,ctx.channel.url);
+        if(!isCurrent(ctx)||ctx.iframeTried)return;
+        // Chỉ chuyển nguồn trong trang, không chuyển hướng TV360 tự động.
+        htvTimer=setTimeout(()=>{
+          if(isCurrent(ctx)&&playbackState==='loading'&&!ctx.iframeTried&&!userPaused&&!ctx.startedOnce)useHtvFrame(ctx);
+        },3500);
         return;
       }
       if(ctx.channel.type==='iframe')startIframe(ctx,ctx.channel.url);
@@ -1137,6 +1174,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       }
       clearTimeout(zapTimer);
       currentIndex=nextIndex;
+      tv360Btn.hidden=!channels[nextIndex].embed;
       playbackState='loading';
       updateUI();updateMuteUI();updatePlayBtnUI();
       showCover('Đang mở '+channels[nextIndex].name,'Chuẩn bị kết nối nguồn phát…');
@@ -1699,7 +1737,7 @@ body.tv-mode .switchSpinner{width:54px;height:54px}
       if(document.activeElement===document.body)focusPlayer();
     },300);
     scheduleQuickControlsHide();
-    console.info('[TV] webOS optimized v3.8 ready, device:',isWebOS?'webOS':'Browser');
+    console.info('[TV] webOS optimized v3.8.1 ready, device:',isWebOS?'webOS':'Browser');
 </script>
 </body>
 </html>
